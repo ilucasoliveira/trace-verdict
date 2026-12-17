@@ -26,9 +26,8 @@
   Windows. Commit local na branch `chore/line-endings`, ainda sem push.
 
 ## Em andamento
-- Etapas 1D, 1E, 1F, 1G e 1H: aguardando o Lucas testar.
-- Sem PR por enquanto: os commits se acumulam nas branches e o push só acontece quando o Lucas pede. Como a `main`
-  ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
+- Nada. A Fase 1 foi mergeada na `main` e publicada como `v0.1.0`.
 
 ## Próximo passo
-- Merge na `main` e tag v0.1.0, quando o Lucas pedir. Licença MIT já incluída.
+- Fase 2 (v0.2.0): começar pela API (`POST /runs`, `GET /runs/{id}`). Mostrar o plano e esperar o ok
+  antes de codar.
