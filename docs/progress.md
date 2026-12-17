@@ -36,10 +36,14 @@
 - Fase 2, etapa 2D: `Dockerfile` e `docker-compose.yml`, com o Ollama no perfil opcional `live`.
   Conferido na máquina: a execução sobrevive à recriação do container. Commit local na branch
   `feat/docker`.
+- Fase 2, etapa 2E: Qwen3-1.7B rodado nos 20 cenários (1 aprovado, 5 falhas do modelo, 14 falhas
+  após erro da ferramenta, 0 erros de infraestrutura), 20 rastros em `traces/live/`, README e versão
+  0.2.0. 166 testes no total. Commit local na branch `feat/live-run`.
 
 ## Em andamento
-- Fase 2 (v0.2.0). Plano aprovado em 2026-12-17: 2A API, 2B agente com modelo, 2C relatório que
-  separa os tipos de falha, 2D Docker, 2E execução real com Qwen3-1.7B e README.
+- Fase 2 pronta em commits locais, empilhados na branch `feat/live-run`. Falta o Lucas revisar, fazer
+  push, mergear na `main` e publicar a tag `v0.2.0`.
 
 ## Próximo passo
-- Etapa 2E: rodar o Qwen3-1.7B nos 20 cenários, gravar `traces/live/` e atualizar o README.
+- Fase 3 (v0.3.0): comparação pareada entre duas versões do agente. Mostrar o plano e esperar o ok
+  antes de codar.

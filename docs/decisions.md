@@ -207,3 +207,18 @@
 - O que: a API usa o usuário `app`, e `runs/` é um volume.
 - Por quê: um defeito na API não ganha permissão de root, e recriar o container não apaga execuções.
 - Alternativa descartada: rodar como root e gravar dentro do container.
+
+## Pedido explica o que é "mover", depois de um teste inicial
+- O que: no primeiro teste, o modelo travou por não existir uma ferramenta "mover". O pedido passou a
+  dizer que mover é criar no horário novo e cancelar a reserva antiga.
+- Por quê: é uma regra do domínio, não uma dica sobre a falha. Sem ela, quase nada chegaria à
+  confirmação perdida.
+- Alternativa descartada: continuar ajustando o texto até o modelo acertar, o que mediria o texto. O
+  ajuste foi feito uma vez, antes da medição, e está declarado no README.
+
+## Resultado do modelo é exemplo, não benchmark
+- O que: uma execução por cenário, com a ressalva no README.
+- Por quê: o único cenário aprovado (`no_failure`) falhou quando foi repetido, mesmo com temperatura
+  0 e semente fixa. Os rastros gravados são o que torna cada caso reproduzível.
+- Alternativa descartada: publicar uma taxa de acerto como medida do modelo. Cinco execuções por
+  cenário são da Fase 4.

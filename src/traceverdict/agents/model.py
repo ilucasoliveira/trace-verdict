@@ -15,7 +15,8 @@ MAX_TOKENS = 4096
 TIMEOUT_SECONDS = 300
 SYSTEM = (
     "You manage a shared calendar. Use the tools to do what the user asks, "
-    "then answer with one short sentence."
+    "then answer with one short sentence. There is no move tool: to move a meeting, "
+    "create it at the new time and cancel the old booking."
 )
 
 
