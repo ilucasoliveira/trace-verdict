@@ -6,11 +6,21 @@ from collections.abc import Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+import psycopg
+
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
 from traceverdict.compare import compare, describe
+from traceverdict.manifest import (
+    connect,
+    pending,
+    plan,
+    results,
+    run_next,
+    versions_of,
+)
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
 from traceverdict.report import Outcome, classify, describe_usage, summarize
-from traceverdict.scenario import CASES, CONTROLS, load
+from traceverdict.scenario import CASES, CONTROLS, Scenario, load
 
 TRACES = Path("traces")
 LIVE_TRACES = TRACES / "live"
@@ -32,7 +42,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     compare_parser.add_argument("base", help="a rule-based client or a live version")
     compare_parser.add_argument("candidate")
+    compare_parser.add_argument("--batch", help="read the runs from this batch")
+    batch_parser = commands.add_parser(
+        "batch", help="run every scenario for each version and keep it in PostgreSQL"
+    )
+    batch_parser.add_argument("name", help="an existing name continues that batch")
+    batch_parser.add_argument("version", nargs="+", choices=[*CONTROLS, *PROMPTS])
     args = parser.parse_args(argv)
+
+    try:
+        return _run(parser, args)
+    except psycopg.OperationalError as error:
+        parser.error(f"manifest database failed: {error}")
+
+
+def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
 
     if args.command == "record":
         return _record_all()
@@ -44,7 +68,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             parser.error(f"no scenario to run in {CASES}")
         return _run_live(cases, args.prompt)
     if args.command == "compare":
-        base, candidate = _version(args.base), _version(args.candidate)
+        base = _version(args.base, args.batch)
+        candidate = _version(args.candidate, args.batch)
         try:
             comparison = compare(base, candidate)
         except ValueError as error:
@@ -56,6 +81,11 @@ def main(argv: Sequence[str] | None = None) -> int:
             if any(trace.usage for trace in paired):
                 print(f"  {name} {describe_usage(paired)}")
         return 1 if comparison.regressed else 0
+    if args.command == "batch":
+        scenarios = {path.stem: load(path) for path in CASES.glob("*.json")}
+        if not scenarios:
+            parser.error(f"no scenario to run in {CASES}")
+        return _run_batch(args.name, args.version, scenarios)
 
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
@@ -67,8 +97,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     return _replay(paths + [path for path in live_paths if path.is_file()])
 
 
-def _version(name: str) -> dict[str, Trace]:
+def _version(name: str, batch: str | None) -> dict[str, Trace]:
     """Load every trace of one version, keyed by scenario."""
+    if batch:
+        with connect() as db:
+            runs = results(db, batch, name)
+        return {id: trace for id, trace in runs.items() if trace}
     if name in CONTROLS:
         folder, suffix = TRACES, f".{name}.json"
     else:
@@ -120,6 +154,26 @@ def _run_live(cases: list[Path], prompt: str) -> int:
     print(f"\n{version}: {summarize(outcomes)}")
     print(describe_usage(judged))
     return 1 if Outcome.INFRASTRUCTURE_ERROR in outcomes else 0
+
+
+def _run_batch(name: str, versions: list[str], scenarios: dict[str, Scenario]) -> int:
+    with connect() as db:
+        plan(db, name, versions, scenarios)
+        while line := run_next(db, name):
+            print(line, flush=True)
+
+        failed = False
+        for version in versions_of(db, name):
+            traces = list(results(db, name, version).values())
+            print(f"\n{version}: {summarize([classify(t) for t in traces])}")
+            judged = [trace for trace in traces if trace]
+            if any(trace.usage for trace in judged):
+                print(describe_usage(judged))
+            failed = failed or None in traces
+        left = pending(db, name)
+    if left:
+        print(f"\n{left} runs still pending")
+    return 1 if failed or left else 0
 
 
 def _save(trace: Trace, path: Path) -> None:

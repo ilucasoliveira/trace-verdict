@@ -46,10 +46,13 @@
 - Fase 3, etapa 3B: tokens e duração no rastro, p95 e tokens por tarefa aprovada
   (`describe_usage` em `src/traceverdict/report.py`) e `tests/test_report.py`. 178 testes no total.
   Commit local na branch `feat/cost-latency`.
+- Fase 3, etapa 3C: manifesto no PostgreSQL (`src/traceverdict/manifest.py`), comando
+  `traceverdict batch`, `compare --batch`, perfil `batch` no Compose e banco no CI.
+  `tests/test_manifest.py`. 184 testes no total. Commit local na branch `feat/manifest`.
 
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 em commits locais, com as etapas 3A a 3F aprovadas em 2026-12-17.
 
 ## Próximo passo
-- Etapa 3C: manifesto das execuções no PostgreSQL.
+- Etapa 3D: workers concorrentes e retomada após interrupção.

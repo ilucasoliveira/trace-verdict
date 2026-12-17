@@ -98,13 +98,19 @@ def load_trace(path: Path) -> Trace:
     return Trace.model_validate_json(path.read_bytes(), extra="forbid")
 
 
-def record(scenario: Scenario, client: Client, path: Path, prompt: str = "v1") -> Trace:
+def record(
+    scenario: Scenario,
+    client: Client,
+    path: Path,
+    prompt: str = "v1",
+    model: str | None = None,
+) -> Trace:
     """Run one client on a new calendar at path and judge the saved state."""
     act = partial(CLIENTS[client], **dict(scenario.request))
     if client != "model":
         return _run(scenario, client, act, path)
 
-    version = {"model": model_name(), "prompt": prompt}
+    version = {"model": model or model_name(), "prompt": prompt}
     usage = Usage()
     started = perf_counter()
     trace = _run(

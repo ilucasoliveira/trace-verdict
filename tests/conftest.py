@@ -1,8 +1,14 @@
 import json
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from threading import Thread
+from uuid import uuid4
 
+import psycopg
 import pytest
+from psycopg.conninfo import make_conninfo
+
+from traceverdict.manifest import DEFAULT_URL
 
 
 @pytest.fixture
@@ -31,3 +37,31 @@ def model_server(monkeypatch):
     yield server
     server.shutdown()
     server.server_close()
+
+
+@pytest.fixture(scope="session")
+def postgres():
+    """An administrative connection; without a database these tests are skipped."""
+    url = os.environ.get("TRACEVERDICT_DATABASE_URL")
+    try:
+        db = psycopg.connect(url or DEFAULT_URL, autocommit=True, connect_timeout=3)
+    except psycopg.OperationalError:
+        if url:  # Somebody configured a database, so its absence is a failure.
+            raise
+        pytest.skip("no PostgreSQL: docker compose --profile batch up -d")
+    with db:
+        yield db
+
+
+@pytest.fixture
+def manifest_database(postgres, monkeypatch):
+    """Give the test its own schema, so saved batches are never touched."""
+    schema = f"test_{uuid4().hex}"
+    postgres.execute(f"CREATE SCHEMA {schema}")
+    url = make_conninfo(
+        os.environ.get("TRACEVERDICT_DATABASE_URL", DEFAULT_URL),
+        options=f"-c search_path={schema}",
+    )
+    monkeypatch.setenv("TRACEVERDICT_DATABASE_URL", url)
+    yield
+    postgres.execute(f"DROP SCHEMA {schema} CASCADE")

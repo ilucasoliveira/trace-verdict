@@ -260,3 +260,29 @@
 - Por quê: o replay não chama o modelo, então não tem o que medir. Os controles ficam sem `usage`
   porque a duração muda a cada execução, e o teste exige que os rastros deles sejam iguais ao código.
 - Alternativa descartada: medir o replay e ignorar a diferença na comparação.
+
+## Manifesto no PostgreSQL, agenda continua no SQLite
+- O que: a tabela `runs` diz quais execuções um lote tem e guarda o rastro de cada uma. A agenda em que
+  o agente mexe continua num arquivo SQLite novo por execução.
+- Por quê: são dados diferentes. O manifesto precisa sobreviver e ser dividido entre workers. A agenda
+  precisa nascer vazia e ser descartada, para uma execução não contaminar a outra.
+- Alternativa descartada: mover a agenda para o PostgreSQL, o que exigiria limpar e isolar cada teste.
+
+## Chave do manifesto é lote, versão e cenário
+- O que: planejar o mesmo lote de novo usa `ON CONFLICT DO NOTHING`. Começar e continuar são o mesmo
+  comando, `traceverdict batch <nome> <versões>`.
+- Por quê: é a mesma ideia de idempotência que o projeto cobra dos agentes. Repetir o pedido não
+  duplica o trabalho.
+- O cenário é copiado para a linha. Editar `cases/` no meio não mistura dois testes no mesmo lote.
+- Alternativa descartada: comandos separados para criar e retomar, com um estado a mais para explicar.
+
+## Rastro em coluna JSON, não JSONB
+- Por quê: o texto vem do modelo e pode ter o caractere nulo, que o JSONB recusa. Nenhuma consulta
+  procura dentro do rastro.
+- Alternativa descartada: JSONB, que só valeria a pena para filtrar pelo conteúdo.
+
+## Testes do PostgreSQL são pulados sem banco, menos no CI
+- O que: cada teste cria um schema próprio e o apaga no fim. Com `TRACEVERDICT_DATABASE_URL` definida,
+  a falta do banco é falha, não pulo.
+- Por quê: o clone limpo continua rodando sem rede, e o CI não pode ficar verde sem testar o manifesto.
+- Alternativa descartada: simular o banco, o que não testaria as travas, que são a parte difícil.
