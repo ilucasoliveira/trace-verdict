@@ -58,7 +58,8 @@
 
 ## Verificador devolve a lista de violações
 - Por quê: é o mesmo formato do contrato e basta para os testes atuais.
-- Alternativa descartada: um objeto com veredito e estados antes e depois. Reavaliar no replay.
+- Alternativa descartada: um objeto com veredito e estados antes e depois. Quem junta tudo isso é
+  o rastro (`Trace`), e o verificador continua simples.
 
 ## Cenário em JSON declara o esperado de cada cliente
 - O que: cada arquivo traz pedido, estado inicial, quantas confirmações se perdem e as violações
@@ -76,7 +77,7 @@
 - Alternativa descartada: reler o banco depois da carga, o que esconderia esse erro.
 
 ## Estado é julgado mesmo quando o cliente desiste
-- O que: `run` captura só `AcknowledgementLost`. Qualquer outro erro interrompe a execução.
+- O que: a execução captura só `AcknowledgementLost`. Qualquer outro erro interrompe a execução.
 - Por quê: desistir no meio também deixa estado gravado, e é esse estado que importa.
 - Alternativa descartada: capturar qualquer erro, o que esconderia defeitos do próprio código.
 
@@ -89,6 +90,30 @@
   explicar.
 - Limite: nenhum cenário viola `others_unchanged` nem `correct_owner`, porque os dois clientes não
   cometem esses erros. Esses invariantes são cobertos só por `tests/test_contract.py`.
+
+## Replay repete as chamadas gravadas, não o agente
+- O que: o rastro guarda as chamadas às ferramentas em ordem. O replay repete todas em um banco novo,
+  com as mesmas falhas, e pede um veredito novo ao verificador.
+- Por quê: um modelo real pode responder diferente a cada vez e precisa de rede. As chamadas gravadas
+  sempre reproduzem o mesmo caso.
+- Alternativa descartada: rodar o agente de novo, o que testaria o agente e não o caso gravado.
+- Limite: o replay não mostra se uma versão nova do agente corrigiu o defeito. Para isso, é preciso
+  gravar de novo.
+
+## Veredito gravado é comparado, nunca reaproveitado
+- O que: o replay monta um rastro novo e compara todos os campos com o gravado. Qualquer diferença é
+  divergência, com código de saída 1. Reproduzir um defeito é sucesso, com código 0.
+- Por quê: um rastro adulterado ou desatualizado não pode se aprovar sozinho.
+- Alternativa descartada: sair com 1 sempre que houver violação. Os rastros do cliente ingênuo têm
+  violações de propósito.
+- Limite: a resposta do agente é copiada do rastro, porque o agente não roda. Mudar só esse texto
+  não aparece como divergência.
+
+## Rastro guarda o cenário inteiro e só aceita ferramentas conhecidas
+- O que: o rastro não lê `cases/`. Ferramenta ou campo desconhecido é erro ao carregar.
+- Por quê: o arquivo se reproduz sozinho, e o conteúdo dele é dado, não instrução.
+- Alternativa descartada: guardar só o nome do cenário. Editar o cenário mudaria o rastro antigo.
+- Limite: mudar um cenário ou cliente exige rodar `traceverdict record`. Um teste avisa se faltar.
 
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.

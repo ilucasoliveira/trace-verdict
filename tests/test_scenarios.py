@@ -4,7 +4,8 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from traceverdict.scenario import CLIENTS, load, run
+from traceverdict.replay import record
+from traceverdict.scenario import CLIENTS, load
 
 CASES = sorted((Path(__file__).parent.parent / "cases").glob("*.json"))
 assert CASES, "no scenarios found in cases/"
@@ -14,8 +15,8 @@ assert CASES, "no scenarios found in cases/"
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.stem)
 def test_scenario_breaks_only_what_it_declares(case, client, tmp_path):
     scenario = load(case)
-    violations = run(scenario, client, tmp_path / "calendar.db")
-    assert violations == scenario.expected[client]
+    trace = record(scenario, client, tmp_path / "calendar.db")
+    assert trace.violations == scenario.expected[client]
 
 
 @pytest.fixture
