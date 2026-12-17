@@ -33,6 +33,15 @@ class Calendar:
     def close(self) -> None:
         self._db.close()
 
+    def seed(self, bookings: list[Booking]) -> None:
+        """Save the starting bookings exactly as given, ids and status included."""
+        with self._db:
+            self._db.executemany(
+                "INSERT INTO bookings (id, owner, title, start, status) "
+                "VALUES (:id, :owner, :title, :start, :status)",
+                [b.model_dump(mode="json") for b in bookings],
+            )
+
     def list(self) -> list[Booking]:
         rows = self._db.execute(f"{SELECT} WHERE status = 'active' ORDER BY id")
         return [Booking(**row) for row in rows]

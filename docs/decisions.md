@@ -60,6 +60,26 @@
 - Por quê: é o mesmo formato do contrato e basta para os testes atuais.
 - Alternativa descartada: um objeto com veredito e estados antes e depois. Reavaliar no replay.
 
+## Cenário em JSON declara o esperado de cada cliente
+- O que: cada arquivo traz pedido, estado inicial, quantas confirmações se perdem e as violações
+  esperadas do cliente ingênuo e do que reconcilia.
+- Por quê: o mesmo caso mostra o defeito e o controle correto, e um caso novo não exige código.
+- Alternativa descartada: um arquivo por cliente, que repetiria o pedido e o estado inicial.
+
+## Cenário inválido é recusado ao carregar
+- O que: campo desconhecido é erro, e a reunião original precisa existir uma única vez, ativa.
+- Por quê: um `status` digitado errado viraria "active" sem aviso e mudaria o caso testado.
+- Alternativa descartada: aceitar e descobrir o problema pelo resultado.
+
+## Estado inicial do veredito vem do JSON, não do banco
+- Por quê: se a carga gravar algo diferente do declarado, a diferença aparece como violação.
+- Alternativa descartada: reler o banco depois da carga, o que esconderia esse erro.
+
+## Estado é julgado mesmo quando o cliente desiste
+- O que: `run` captura só `AcknowledgementLost`. Qualquer outro erro interrompe a execução.
+- Por quê: desistir no meio também deixa estado gravado, e é esse estado que importa.
+- Alternativa descartada: capturar qualquer erro, o que esconderia defeitos do próprio código.
+
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.
 - Alternativa descartada: instalar já na base.
