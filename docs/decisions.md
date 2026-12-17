@@ -48,6 +48,18 @@
 - Por quê: se a criação falhar, a pessoa ainda tem a reunião original.
 - Alternativa descartada: cancelar primeiro, o que poderia deixar a pessoa sem reunião.
 
+## Verificador lê o banco por conexão própria, só de leitura
+- O que: `verify` recebe o contrato, o estado inicial e o caminho do banco. Não importa o
+  simulador nem os clientes e não recebe a mensagem do agente.
+- Por quê: só enxerga o que teve commit, não altera o que julga e dá erro se o banco não existe.
+- Alternativa descartada: usar `Calendar.list()`. Um defeito na agenda poderia esconder a
+  falha que o verificador procura.
+- Limite: ainda compartilha com o simulador o modelo `Booking` e o formato da tabela.
+
+## Verificador devolve a lista de violações
+- Por quê: é o mesmo formato do contrato e basta para os testes atuais.
+- Alternativa descartada: um objeto com veredito e estados antes e depois. Reavaliar no replay.
+
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.
 - Alternativa descartada: instalar já na base.

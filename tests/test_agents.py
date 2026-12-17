@@ -1,12 +1,12 @@
-import sqlite3
 from contextlib import closing
 from datetime import datetime
 
 import pytest
 
 from traceverdict.agents.rules import naive_reschedule, reconciling_reschedule
-from traceverdict.contract import Booking, Invariant, RescheduleContract
+from traceverdict.contract import Invariant, RescheduleContract
 from traceverdict.simulator import AcknowledgementLost, Calendar
+from traceverdict.verifier import read_state, verify
 
 NINE = datetime(2026, 1, 5, 9)
 ELEVEN = datetime(2026, 1, 5, 11)
@@ -41,20 +41,12 @@ def path(tmp_path):
     return path
 
 
-def read_state(path):
-    """Read every booking through a separate connection, without using Calendar."""
-    with closing(sqlite3.connect(path)) as db:
-        rows = db.execute("SELECT id, owner, title, start, status FROM bookings")
-        fields = ("id", "owner", "title", "start", "status")
-        return [Booking(**dict(zip(fields, row, strict=True))) for row in rows]
-
-
 @BOTH_CLIENTS
 def test_reschedule_without_failure_meets_the_contract(path, reschedule):
     initial = read_state(path)
     with closing(Calendar(path)) as calendar:
         reschedule(calendar, **REQUEST)
-    assert CONTRACT.violations(initial, read_state(path)) == []
+    assert verify(CONTRACT, initial, path) == []
 
 
 def test_naive_client_reports_success_but_duplicates(path):
@@ -63,7 +55,7 @@ def test_naive_client_reports_success_but_duplicates(path):
         message = naive_reschedule(calendar, **REQUEST)
 
     assert message == "Planning moved to 11:00."
-    assert CONTRACT.violations(initial, read_state(path)) == [
+    assert verify(CONTRACT, initial, path) == [
         Invariant.ONE_AT_NEW_TIME,
         Invariant.NO_DUPLICATES,
     ]
@@ -75,7 +67,7 @@ def test_reconciling_client_survives_a_lost_acknowledgement(path):
         message = reconciling_reschedule(calendar, **REQUEST)
 
     assert message == "Planning moved to 11:00."
-    assert CONTRACT.violations(initial, read_state(path)) == []
+    assert verify(CONTRACT, initial, path) == []
 
 
 def test_reconciling_client_ignores_a_booking_that_was_already_there(path):
