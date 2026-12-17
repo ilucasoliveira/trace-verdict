@@ -1,0 +1,10 @@
+# Local assistant configuration
+CLAUDE.md
+.claude/
+
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.hypothesis/
+dist/
