@@ -118,3 +118,8 @@
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.
 - Alternativa descartada: instalar já na base.
+
+## CI em um único job no Ubuntu
+- O que: a cada push e pull request, instala pelo `uv.lock` e roda ruff (lint e formatação) e pytest.
+- Por quê: o desenvolvimento é no Windows, então o Linux é a segunda plataforma conferida.
+- Alternativa descartada: matriz com Windows e várias versões do Python. O projeto fixa o 3.12.

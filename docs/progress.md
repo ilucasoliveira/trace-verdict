@@ -19,12 +19,13 @@
 - Fase 1, etapa 1H: rastros e replay offline (`src/traceverdict/replay.py`), comandos `record` e
   `replay` (`src/traceverdict/cli.py`), 40 rastros em `traces/` e `tests/test_replay.py`. 115 testes
   no total. Commit na branch `feat/replay`.
+- Fase 1, etapa 1I: CI no GitHub Actions (`.github/workflows/ci.yml`) com ruff e pytest. Commit na
+  branch `feat/ci`.
 
 ## Em andamento
 - Etapas 1D, 1E, 1F, 1G e 1H: aguardando o Lucas testar.
-- Sem PR por enquanto: os commits se acumulam localmente e só o Lucas faz push. Como a `main`
+- Sem PR por enquanto: os commits se acumulam nas branches e o push só acontece quando o Lucas pede. Como a `main`
   ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
 
 ## Próximo passo
-- Etapa 1I: CI no GitHub Actions com ruff e pytest. Mostrar o plano e esperar o ok antes de codar.
-- Depois: README em inglês com o diff de estado e a tag v0.1.0.
+- README em inglês com o diff de estado e a tag v0.1.0.
