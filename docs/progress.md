@@ -30,10 +30,13 @@
 - Fase 2, etapa 2B: agente com modelo (`src/traceverdict/agents/model.py`) e
   `tests/test_model_agent.py`, com respostas simuladas e sem rede. 138 testes no total. Commit local
   na branch `feat/model-agent`.
+- Fase 2, etapa 2C: classificação das execuções (`src/traceverdict/report.py`), comando
+  `traceverdict live` e `tests/test_live.py`. 145 testes no total. Commit local na branch
+  `feat/live-report`.
 
 ## Em andamento
 - Fase 2 (v0.2.0). Plano aprovado em 2026-12-17: 2A API, 2B agente com modelo, 2C relatório que
   separa os tipos de falha, 2D Docker, 2E execução real com Qwen3-1.7B e README.
 
 ## Próximo passo
-- Etapa 2C: comando `traceverdict live` com o relatório por tipo de falha.
+- Etapa 2D: `Dockerfile` e `docker-compose.yml`.

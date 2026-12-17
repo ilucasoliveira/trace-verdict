@@ -1,0 +1,85 @@
+import shutil
+from pathlib import Path
+
+import pytest
+from scripted_model import DONE, RECONCILES, RETRIES, use
+
+from traceverdict.cli import main
+
+ROOT = Path(__file__).parent.parent
+
+
+@pytest.fixture(autouse=True)
+def workspace(tmp_path, monkeypatch):
+    shutil.copytree(ROOT / "cases", tmp_path / "cases")
+    monkeypatch.chdir(tmp_path)
+    return tmp_path
+
+
+@pytest.mark.parametrize(
+    ("scenario_id", "replies", "outcome", "rate"),
+    [
+        ("lost_ack_once", RECONCILES, "passed", "1 of 1"),
+        (
+            "lost_ack_once",
+            RETRIES,
+            "failed after tool fault (one_at_new_time, no_duplicates)",
+            "0 of 1",
+        ),
+        # The same calls with no injected fault leave only the model to blame.
+        (
+            "no_failure",
+            RETRIES,
+            "model failure (one_at_new_time, no_duplicates)",
+            "0 of 1",
+        ),
+        # The scenario plans a fault, but the model stops before reaching it.
+        (
+            "lost_ack_once",
+            [DONE],
+            "model failure (one_at_new_time, none_at_old_time)",
+            "0 of 1",
+        ),
+    ],
+)
+def test_judged_run_is_classified(
+    model_server, capsys, workspace, scenario_id, replies, outcome, rate
+):
+    model_server.replies = [*replies]
+    assert main(["live", scenario_id]) == 0
+    output = capsys.readouterr().out
+    assert f"{scenario_id}: {outcome}\n" in output
+    assert f"scripted: {rate} judged runs passed" in output
+    assert (workspace / "traces" / "live" / f"{scenario_id}.json").is_file()
+
+
+def test_infrastructure_error_stays_out_of_the_rate(model_server, capsys, workspace):
+    total = len(list((workspace / "cases").glob("*.json")))
+    # The first scenario loses its server halfway; the others end without acting.
+    model_server.replies = [use("list"), (500, {}), *[DONE] * (total - 1)]
+    assert main(["live"]) == 1
+    output = capsys.readouterr().out
+    assert "accents_and_quotes: infrastructure error (http://127.0.0.1" in output
+    assert f"0 of {total - 1} judged runs passed" in output
+    assert f"model failure: {total - 1}\n" in output
+    assert "infrastructure error: 1\n" in output
+    saved = list((workspace / "traces" / "live").iterdir())
+    assert len(saved) == total - 1
+
+
+def test_live_trace_is_replayed_with_the_controls(model_server, capsys):
+    main(["record"])
+    model_server.replies = [*RETRIES]
+    main(["live", "lost_ack_once"])
+    capsys.readouterr()
+    assert main(["replay", "lost_ack_once"]) == 0
+    output = capsys.readouterr().out
+    assert "naive: reproduced" in output
+    assert "scripted: reproduced" in output
+
+
+def test_unknown_scenario_is_rejected(capsys):
+    with pytest.raises(SystemExit) as error:
+        main(["live", "missing"])
+    assert error.value.code == 2
+    assert "no scenario" in capsys.readouterr().err

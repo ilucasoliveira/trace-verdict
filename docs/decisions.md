@@ -172,3 +172,24 @@
 - O que: depois de 10 respostas com chamadas de ferramenta, a execução para e o estado é julgado.
 - Por quê: um modelo em laço não pode travar o relatório, e o que ele deixou gravado ainda importa.
 - Alternativa descartada: descartar a execução, o que esconderia uma falha do modelo.
+
+## Relatório classifica pelo que aconteceu no rastro
+- O que: `report.py` separa `passed`, `model failure`, `failed after tool fault` e
+  `infrastructure error`. A falha da ferramenta conta se uma confirmação se perdeu de fato.
+- Por quê: um modelo que para antes de criar a reserva erra sozinho, mesmo que o cenário previsse
+  uma falha.
+- Alternativa descartada: olhar o `lost_create_acks` do cenário, que diz só o que estava planejado.
+- Limite: "failed after tool fault" diz que a falha ocorreu naquela execução, não que foi a causa.
+
+## Erro de infraestrutura fica fora da taxa de acerto
+- O que: a taxa é aprovados sobre execuções julgadas. Com algum erro desses, `live` sai com código 1.
+  Falha do modelo sai com 0, porque é uma medição concluída.
+- Por quê: um servidor fora do ar não torna o modelo pior nem melhor.
+- Alternativa descartada: contar como reprovação.
+
+## Rastros do modelo ficam em `traces/live/`
+- O que: `live` grava um rastro por cenário, e `replay` inclui esse rastro quando ele existe.
+- Por quê: `record` regrava os rastros de controle e o teste exige igualdade com o código. O modelo
+  precisa de rede e pode mudar de resposta, então não entra nessa conferência.
+- Alternativa descartada: misturar tudo em `traces/`.
+- Limite: rodar outro modelo sobrescreve o rastro do anterior. Comparar versões é da Fase 3.
