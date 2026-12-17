@@ -129,3 +129,19 @@
 - Por quê: com `core.autocrlf=true`, o `record` fazia o git mostrar 40 rastros modificados sem
   mudança de conteúdo.
 - Alternativa descartada: pedir para cada pessoa mudar a configuração do próprio git.
+
+## `POST /runs` responde só quando a execução termina
+- O que: a chamada roda o cenário, grava o resultado e devolve o id com o rastro completo.
+- Por quê: não existe estado "em andamento" para explicar, gravar ou recuperar.
+- Alternativa descartada: responder na hora e rodar em segundo plano. Fila e retomada são da Fase 3.
+- Limite: com um modelo lento, quem chama espera a execução inteira.
+
+## Execução da API vira um arquivo JSON em `runs/`
+- O que: o arquivo tem o mesmo formato dos rastros. O nome é um UUID gerado pelo servidor.
+- Por quê: sobrevive a reinício e o replay lê o mesmo arquivo, sem um segundo formato.
+- Alternativa descartada: guardar em memória (perde no reinício) ou criar outro banco.
+
+## Cenário pedido pela API é escolhido entre os arquivos existentes
+- O que: a API lista `cases/` e procura o nome pedido nessa lista.
+- Por quê: o texto recebido nunca vira caminho, então `../` não alcança outros arquivos.
+- Alternativa descartada: montar o caminho com o texto recebido e tentar limpar.

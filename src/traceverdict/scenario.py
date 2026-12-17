@@ -8,6 +8,8 @@ from pydantic import BaseModel, NonNegativeInt, model_validator
 from traceverdict.agents.rules import naive_reschedule, reconciling_reschedule
 from traceverdict.contract import Booking, Invariant, RescheduleContract
 
+CASES = Path("cases")
+
 Client = Literal["naive", "reconciling"]
 CLIENTS = {"naive": naive_reschedule, "reconciling": reconciling_reschedule}
 

@@ -6,9 +6,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from traceverdict.replay import Trace, load_trace, record, replay
-from traceverdict.scenario import CLIENTS, load
+from traceverdict.scenario import CASES, CLIENTS, load
 
-CASES = Path("cases")
 TRACES = Path("traces")
 
 

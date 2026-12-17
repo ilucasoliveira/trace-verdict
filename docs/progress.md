@@ -25,9 +25,12 @@
 - `.gitattributes` fixa fim de linha LF, para o `record` não marcar os rastros como modificados no
   Windows. Commit local na branch `chore/line-endings`, ainda sem push.
 
+- Fase 2, etapa 2A: API com `POST /runs` e `GET /runs/{id}` (`src/traceverdict/api.py`) e
+  `tests/test_api.py`. 122 testes no total. Commit local na branch `feat/api`.
+
 ## Em andamento
-- Nada. A Fase 1 foi mergeada na `main` e publicada como `v0.1.0`.
+- Fase 2 (v0.2.0). Plano aprovado em 2026-12-17: 2A API, 2B agente com modelo, 2C relatório que
+  separa os tipos de falha, 2D Docker, 2E execução real com Qwen3-1.7B e README.
 
 ## Próximo passo
-- Fase 2 (v0.2.0): começar pela API (`POST /runs`, `GET /runs/{id}`). Mostrar o plano e esperar o ok
-  antes de codar.
+- Etapa 2B: `src/traceverdict/agents/model.py`.
