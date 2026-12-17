@@ -49,9 +49,15 @@ def plan(
 ) -> None:
     """Write down every run to do; planning the same batch again adds nothing.
 
+    Runs that ended without a verdict go back to pending, to be tried again.
     A version is a rule-based client or the name of a prompt for the model.
     """
     with db.transaction():
+        db.execute(
+            "UPDATE runs SET status = 'pending', error = NULL "
+            "WHERE batch = %s AND status = 'error'",
+            (batch,),
+        )
         for version in versions:
             if version in CONTROLS:
                 agent = (version, None, None)
@@ -73,13 +79,19 @@ def plan(
 
 
 def run_next(db: psycopg.Connection, batch: str) -> str | None:
-    """Do one pending run and save its result; None means nothing is left."""
+    """Do one pending run and save its result; None means nothing is free.
+
+    The row stays locked during the run and other workers skip it. If this process
+    dies, PostgreSQL drops the lock with the connection and the run is free again.
+    """
+    # shortcut: one open transaction per run, use leases if workers reach the hundreds
     with db.transaction():
         row = db.execute(
             "SELECT version, scenario_id, client, model, prompt, "
             "scenario::text AS scenario FROM runs "
             "WHERE batch = %s AND status = 'pending' "
-            "ORDER BY scenario_id, version LIMIT 1",
+            "ORDER BY scenario_id, version LIMIT 1 "
+            "FOR UPDATE SKIP LOCKED",
             (batch,),
         ).fetchone()
         if row is None:

@@ -286,3 +286,24 @@
   a falta do banco é falha, não pulo.
 - Por quê: o clone limpo continua rodando sem rede, e o CI não pode ficar verde sem testar o manifesto.
 - Alternativa descartada: simular o banco, o que não testaria as travas, que são a parte difícil.
+
+## Trava da linha no lugar de fila ou prazo de posse
+- O que: cada worker pega uma linha com `FOR UPDATE SKIP LOCKED` e mantém a transação aberta durante a
+  execução. Se o processo morre, o PostgreSQL desfaz a transação e a linha volta a ficar livre.
+- Por quê: a retomada sai de graça, sem relógio, batimento ou serviço novo. Sem a trava, os testes de
+  concorrência e de retomada falham (conferido removendo a cláusula).
+- Alternativa descartada: marcar `running` com um prazo. Exigiria escolher o prazo e tratar o worker
+  lento que perdeu a posse, mas continua vivo.
+- Limite: uma conexão e uma transação aberta por worker. Serve para poucos workers, não para centenas.
+
+## A execução pode começar duas vezes, mas o resultado é gravado uma vez
+- O que: uma execução interrompida recomeça do zero, em outra agenda SQLite.
+- Por quê: o efeito dela está num arquivo descartável, então repetir é seguro. É o contrário do caso da
+  Ana, em que repetir sem conferir duplica.
+- Alternativa descartada: continuar do passo em que parou. O modelo não repetiria a mesma conversa.
+- Limite: os tokens gastos na tentativa interrompida se perdem da conta.
+
+## Erro de infraestrutura volta para a fila ao repetir o comando
+- O que: `batch` com o mesmo nome refaz só as execuções pendentes e as que ficaram sem veredito.
+- Por quê: o servidor fora do ar não diz nada sobre o agente. Reprovação é resultado, então não se repete.
+- Alternativa descartada: tentar de novo na hora, sem limite, com o servidor ainda fora do ar.

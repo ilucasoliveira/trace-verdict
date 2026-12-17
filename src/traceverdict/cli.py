@@ -3,8 +3,10 @@
 import argparse
 import sys
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from threading import Event
 
 import psycopg
 
@@ -48,6 +50,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     batch_parser.add_argument("name", help="an existing name continues that batch")
     batch_parser.add_argument("version", nargs="+", choices=[*CONTROLS, *PROMPTS])
+    batch_parser.add_argument(
+        "--workers", type=int, choices=range(1, 17), default=1, metavar="1-16"
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -85,7 +90,7 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         scenarios = {path.stem: load(path) for path in CASES.glob("*.json")}
         if not scenarios:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_batch(args.name, args.version, scenarios)
+        return _run_batch(args.name, args.version, scenarios, args.workers)
 
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
@@ -156,11 +161,28 @@ def _run_live(cases: list[Path], prompt: str) -> int:
     return 1 if Outcome.INFRASTRUCTURE_ERROR in outcomes else 0
 
 
-def _run_batch(name: str, versions: list[str], scenarios: dict[str, Scenario]) -> int:
+def _work(name: str, stop: Event) -> None:
+    with connect() as db:
+        while not stop.is_set() and (line := run_next(db, name)):
+            print(f"{line}\n", end="", flush=True)
+
+
+def _run_batch(
+    name: str, versions: list[str], scenarios: dict[str, Scenario], workers: int
+) -> int:
     with connect() as db:
         plan(db, name, versions, scenarios)
-        while line := run_next(db, name):
-            print(line, flush=True)
+        stop = Event()
+        with ThreadPoolExecutor(workers) as pool:
+            tasks = [pool.submit(_work, name, stop) for _ in range(workers)]
+            try:
+                # Windows only notices Ctrl+C between waits, so no wait is endless.
+                while wait(tasks, timeout=0.5).not_done:
+                    pass
+            finally:
+                stop.set()
+        for task in tasks:
+            task.result()  # Raises what the worker raised.
 
         failed = False
         for version in versions_of(db, name):
