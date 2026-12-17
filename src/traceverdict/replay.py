@@ -6,11 +6,12 @@ from contextlib import closing
 from datetime import datetime
 from functools import partial
 from pathlib import Path
+from time import perf_counter
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, NonNegativeFloat
 
-from traceverdict.agents.model import model_name
+from traceverdict.agents.model import Tokens, model_name
 from traceverdict.contract import Booking, Invariant
 from traceverdict.scenario import CLIENTS, Client, Scenario
 from traceverdict.simulator import AcknowledgementLost, Calendar
@@ -38,12 +39,17 @@ class CancelCall(BaseModel):
 Call = Annotated[ListCall | CreateCall | CancelCall, Field(discriminator="tool")]
 
 
+class Usage(Tokens):
+    seconds: NonNegativeFloat = 0  # Whole task: every model and tool call.
+
+
 class Trace(BaseModel):
     scenario: Scenario
     client: Client
     # Only set when the client is a language model.
     model: str | None = None
     prompt: str | None = None
+    usage: Usage | None = None  # Measured once; a replay copies it.
     calls: list[Call]
     answer: str | None  # Shown to people; never used to reach the verdict.
     final: list[Booking]
@@ -94,11 +100,19 @@ def load_trace(path: Path) -> Trace:
 
 def record(scenario: Scenario, client: Client, path: Path, prompt: str = "v1") -> Trace:
     """Run one client on a new calendar at path and judge the saved state."""
-    version = {}
-    if client == "model":
-        version = {"model": model_name(), "prompt": prompt}
-    act = partial(CLIENTS[client], **dict(scenario.request), **version)
-    return _run(scenario, client, act, path, **version)
+    act = partial(CLIENTS[client], **dict(scenario.request))
+    if client != "model":
+        return _run(scenario, client, act, path)
+
+    version = {"model": model_name(), "prompt": prompt}
+    usage = Usage()
+    started = perf_counter()
+    trace = _run(
+        scenario, client, partial(act, **version, tokens=usage), path, **version
+    )
+    usage.seconds = round(perf_counter() - started, 3)
+    trace.usage = usage
+    return trace
 
 
 def replay(trace: Trace, path: Path) -> Trace:
@@ -125,6 +139,7 @@ def replay(trace: Trace, path: Path) -> Trace:
         path,
         model=trace.model,
         prompt=trace.prompt,
+        usage=trace.usage,
     )
 
 
@@ -135,6 +150,7 @@ def _run(
     path: Path,
     model: str | None = None,
     prompt: str | None = None,
+    usage: Usage | None = None,
 ) -> Trace:
     with closing(RecordingCalendar(path, scenario.lost_create_acks)) as calendar:
         calendar.seed(scenario.initial)
@@ -147,6 +163,7 @@ def _run(
         client=client,
         model=model,
         prompt=prompt,
+        usage=usage,
         calls=calendar.calls,
         answer=answer,
         final=read_state(path),

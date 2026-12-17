@@ -80,7 +80,20 @@ def test_model_that_never_answers_is_stopped(model_server, tmp_path):
     assert len(trace.calls) == MAX_STEPS
 
 
-@pytest.mark.parametrize("reply", [(500, {}), (200, {}), (200, {"choices": []})])
+def test_usage_adds_up_every_model_call(model_server, tmp_path):
+    model_server.replies = [*RETRIES]
+    usage = record(LOST_ACK, "model", tmp_path / "calendar.db").usage
+    assert (usage.prompt_tokens, usage.completion_tokens) == (500, 50)
+    assert usage.seconds > 0
+
+
+WITHOUT_USAGE = {"choices": DONE[1]["choices"]}
+WITHOUT_CHOICES = {"choices": [], "usage": DONE[1]["usage"]}
+
+
+@pytest.mark.parametrize(
+    "reply", [(500, {}), (200, {}), (200, WITHOUT_USAGE), (200, WITHOUT_CHOICES)]
+)
 def test_server_failure_gives_no_verdict(model_server, tmp_path, reply):
     model_server.replies = [use("list"), reply]
     with pytest.raises(ModelUnavailable):

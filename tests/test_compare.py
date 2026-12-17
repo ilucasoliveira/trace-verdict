@@ -43,7 +43,10 @@ def test_prompts_are_versions_kept_side_by_side(model_server, capsys):
 
     capsys.readouterr()
     assert main(["compare", "scripted-v1", "scripted-v2"]) == 0
-    assert "fixed: 1 (lost_ack_once)" in capsys.readouterr().out
+    output = capsys.readouterr().out
+    assert "fixed: 1 (lost_ack_once)" in output
+    assert "scripted-v1 usage: 550 tokens and no passed run" in output
+    assert "scripted-v2 usage: 550 tokens per passed run" in output
 
 
 def test_run_without_a_verdict_is_left_unpaired(model_server, capsys):

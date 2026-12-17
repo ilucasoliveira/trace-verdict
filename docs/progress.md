@@ -43,10 +43,13 @@
 - Fase 3, etapa 3A: comparação pareada (`src/traceverdict/compare.py`), comando `traceverdict compare`,
   pedidos `v1` e `v2` e uma pasta de rastros por versão. `tests/test_compare.py`. 172 testes no total.
   Commit local na branch `feat/paired-comparison`.
+- Fase 3, etapa 3B: tokens e duração no rastro, p95 e tokens por tarefa aprovada
+  (`describe_usage` em `src/traceverdict/report.py`) e `tests/test_report.py`. 178 testes no total.
+  Commit local na branch `feat/cost-latency`.
 
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 em commits locais, com as etapas 3A a 3F aprovadas em 2026-12-17.
 
 ## Próximo passo
-- Etapa 3B: tokens e duração no rastro, p95 e tokens por tarefa aprovada.
+- Etapa 3C: manifesto das execuções no PostgreSQL.

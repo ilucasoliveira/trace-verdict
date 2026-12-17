@@ -36,6 +36,7 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
+  "usage": null,
   "calls": [
     {
       "tool": "cancel",

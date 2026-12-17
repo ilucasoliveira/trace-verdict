@@ -42,6 +42,7 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
+  "usage": null,
   "calls": [],
   "answer": "The assistant cannot move the meeting without the ID of the existing booking. To proceed, the assistant would need to first list all active bookings to retrieve the ID of the meeting to be canceled.",
   "final": [

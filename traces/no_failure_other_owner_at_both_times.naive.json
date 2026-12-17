@@ -39,6 +39,7 @@
   "client": "naive",
   "model": null,
   "prompt": null,
+  "usage": null,
   "calls": [
     {
       "tool": "list"

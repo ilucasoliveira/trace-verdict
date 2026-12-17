@@ -1,7 +1,8 @@
-"""Sort live runs by what the result says about the model."""
+"""Sort live runs by what the result says about the model, and what they cost."""
 
 from collections import Counter
 from enum import StrEnum
+from math import ceil
 
 from traceverdict.replay import CreateCall, Trace
 
@@ -31,3 +32,19 @@ def summarize(outcomes: list[Outcome]) -> str:
     lines = [f"{counts[Outcome.PASSED]} of {judged} judged runs passed"]
     lines += [f"  {outcome}: {counts[outcome]}" for outcome in Outcome]
     return "\n".join(lines)
+
+
+def describe_usage(traces: list[Trace]) -> str:
+    """Report cost and latency per passed run; failed runs still count as cost."""
+    if not traces or any(trace.usage is None for trace in traces):
+        return "usage: not recorded for every run"
+    total = sum(t.usage.prompt_tokens + t.usage.completion_tokens for t in traces)
+    passed = sorted(t.usage.seconds for t in traces if not t.violations)
+    if not passed:
+        return f"usage: {total} tokens and no passed run"
+    # Nearest rank: the result is always a latency that really happened.
+    p95 = passed[ceil(0.95 * len(passed)) - 1]
+    return (
+        f"usage: {total / len(passed):.0f} tokens per passed run, failures included; "
+        f"p95 latency {p95:.1f} s over {len(passed)} passed runs"
+    )

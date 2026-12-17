@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
 from traceverdict.compare import compare, describe
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
-from traceverdict.report import Outcome, classify, summarize
+from traceverdict.report import Outcome, classify, describe_usage, summarize
 from traceverdict.scenario import CASES, CONTROLS, load
 
 TRACES = Path("traces")
@@ -50,6 +50,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         except ValueError as error:
             parser.error(str(error))
         print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
+        # Only the pairs, so both sides paid for the same work.
+        for name, traces in [(args.base, base), (args.candidate, candidate)]:
+            paired = [traces[id] for id in base.keys() & candidate.keys()]
+            if any(trace.usage for trace in paired):
+                print(f"  {name} {describe_usage(paired)}")
         return 1 if comparison.regressed else 0
 
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
@@ -96,7 +101,7 @@ def _run_live(cases: list[Path], prompt: str) -> int:
     version = version_name("model", model_name(), prompt)
     folder = LIVE_TRACES / version
     folder.mkdir(parents=True, exist_ok=True)
-    outcomes = []
+    outcomes, judged = [], []
     for case in cases:
         trace, detail = None, ""
         with TemporaryDirectory() as temporary:
@@ -106,12 +111,14 @@ def _run_live(cases: list[Path], prompt: str) -> int:
             except ModelUnavailable as error:
                 detail = f" ({error})"
         if trace:
+            judged.append(trace)
             _save(trace, folder / case.name)
             if trace.violations:
                 detail = f" ({', '.join(trace.violations)})"
         outcomes.append(classify(trace))
         print(f"{case.stem}: {outcomes[-1]}{detail}", flush=True)
     print(f"\n{version}: {summarize(outcomes)}")
+    print(describe_usage(judged))
     return 1 if Outcome.INFRASTRUCTURE_ERROR in outcomes else 0
 
 

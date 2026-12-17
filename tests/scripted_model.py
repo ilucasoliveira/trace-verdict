@@ -18,7 +18,8 @@ def use_raw(tool, arguments):
 
 
 def _reply(message):
-    return 200, {"choices": [{"message": message}]}
+    usage = {"prompt_tokens": 100, "completion_tokens": 10}
+    return 200, {"choices": [{"message": message}], "usage": usage}
 
 
 CREATE = use("create", owner="Ana", title="Planning", start="2026-01-05T11:00:00")

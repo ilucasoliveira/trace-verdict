@@ -239,3 +239,24 @@
 - Se o cenário foi editado entre as execuções, a comparação para com erro: não seria o mesmo teste.
 - Alternativa descartada: comparar só os totais.
 - Limite: uma execução por cenário não separa efeito de sorte. Repetições são da Fase 4.
+
+## Custo em tokens por tarefa aprovada
+- O que: soma os tokens de todas as execuções julgadas, inclusive as reprovadas, e divide pelas
+  aprovadas.
+- Por quê: uma versão barata que falha muito sai cara por tarefa resolvida. A média por execução
+  esconderia isso.
+- Alternativa descartada: converter em dinheiro. O modelo é local e não tem preço.
+- Se o servidor não informa os tokens, a execução vira erro de infraestrutura: custo desconhecido não
+  pode aparecer como zero. Ollama e llama.cpp informam.
+- Limite: tokens gastos numa execução que terminou em erro de infraestrutura não entram na conta.
+
+## p95 pela posição mais próxima, só das tarefas aprovadas
+- O que: ordena as durações e pega a posição `ceil(0,95 * n)`. O relatório mostra o `n`.
+- Por quê: o resultado é uma duração que aconteceu de verdade, e uma falha rápida não melhora o número.
+- Alternativa descartada: interpolar, o que inventa um valor entre duas medidas.
+- Limite: com menos de 20 aprovadas, o p95 é a mais lenta delas.
+
+## Duração e tokens são copiados no replay
+- Por quê: o replay não chama o modelo, então não tem o que medir. Os controles ficam sem `usage`
+  porque a duração muda a cada execução, e o teste exige que os rastros deles sejam iguais ao código.
+- Alternativa descartada: medir o replay e ignorar a diferença na comparação.
