@@ -22,6 +22,8 @@
 - Fase 1, etapa 1I: CI no GitHub Actions (`.github/workflows/ci.yml`) com ruff e pytest. Commit na
   branch `feat/ci`.
 - Fase 1: `README.md` em inglês com o diff de estado. Commit na branch `docs/readme`.
+- `.gitattributes` fixa fim de linha LF, para o `record` não marcar os rastros como modificados no
+  Windows. Commit local na branch `chore/line-endings`, ainda sem push.
 
 ## Em andamento
 - Etapas 1D, 1E, 1F, 1G e 1H: aguardando o Lucas testar.

@@ -123,3 +123,9 @@
 - O que: a cada push e pull request, instala pelo `uv.lock` e roda ruff (lint e formatação) e pytest.
 - Por quê: o desenvolvimento é no Windows, então o Linux é a segunda plataforma conferida.
 - Alternativa descartada: matriz com Windows e várias versões do Python. O projeto fixa o 3.12.
+
+## Fim de linha LF em todas as plataformas
+- O que: `.gitattributes` com `* text=auto eol=lf`.
+- Por quê: com `core.autocrlf=true`, o `record` fazia o git mostrar 40 rastros modificados sem
+  mudança de conteúdo.
+- Alternativa descartada: pedir para cada pessoa mudar a configuração do próprio git.
