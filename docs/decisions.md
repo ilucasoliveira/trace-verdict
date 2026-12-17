@@ -8,6 +8,124 @@
 - Por quê: é o experimento original, não faz parte do pacote.
 - Alternativa descartada: reformatar o arquivo.
 
+## Contrato identifica a reunião por título e id, não por dono
+- O que: no estado final, uma reserva é "da reunião" se tem o título do contrato e o id dela
+  não pertencia a outro evento ativo no estado inicial.
+- Por quê: se o dono entrasse no filtro, uma reserva criada para a pessoa errada sumiria da
+  checagem de dono. O id evita confundir a reunião com outro evento de mesmo título.
+- Alternativa descartada: filtrar por dono e título.
+
+## Contrato devolve todos os invariantes violados
+- Por quê: uma falha pode quebrar mais de uma regra (a duplicata às 11h quebra "uma no horário
+  novo" e "sem duplicata"), e a lista completa ajuda no diagnóstico.
+- Alternativa descartada: devolver só `True`/`False` ou parar na primeira violação.
+
+## Simulador grava em arquivo, não em `:memory:`
+- Por quê: o verificador precisa ler o estado por uma conexão própria, sem usar o simulador.
+- Alternativa descartada: `:memory:`, que só é visível para a conexão que o criou.
+
+## A falha acontece depois do commit
+- O que: nas primeiras `lost_create_acks` chamadas de `create`, o simulador grava e só então
+  lança `AcknowledgementLost`.
+- Por quê: é o caso ambíguo real. Quem chamou recebe um erro, mas a reserva existe.
+- Alternativa descartada: falhar antes do commit, em que repetir a criação seria seguro.
+
+## Idempotência garantida por `UNIQUE` no banco
+- O que: `create` aceita uma chave opcional. Chave repetida devolve a reserva já gravada.
+- Por quê: o banco decide de forma atômica, sem intervalo entre consultar e inserir.
+- Alternativa descartada: consultar se a chave existe e depois inserir.
+- Limite: repetir a chave com outros dados devolve a reserva antiga, sem erro.
+
+## Cliente correto reconcilia consultando o estado
+- O que: quando a confirmação se perde, ele lista a agenda e procura uma reserva nova com o
+  dono, o título e o horário pedidos. Ids que já existiam antes não contam como prova.
+- Por quê: funciona mesmo quando a ferramenta não aceita chave de idempotência.
+- Alternativa descartada: repetir com a mesma chave. É mais segura com chamadas simultâneas,
+  mas depende do suporte da ferramenta.
+- Limite: se a reserva não aparece na consulta, ele devolve o erro em vez de tentar de novo.
+
+## Reunião antiga só é cancelada depois que a nova foi confirmada
+- Por quê: se a criação falhar, a pessoa ainda tem a reunião original.
+- Alternativa descartada: cancelar primeiro, o que poderia deixar a pessoa sem reunião.
+
+## Verificador lê o banco por conexão própria, só de leitura
+- O que: `verify` recebe o contrato, o estado inicial e o caminho do banco. Não importa o
+  simulador nem os clientes e não recebe a mensagem do agente.
+- Por quê: só enxerga o que teve commit, não altera o que julga e dá erro se o banco não existe.
+- Alternativa descartada: usar `Calendar.list()`. Um defeito na agenda poderia esconder a
+  falha que o verificador procura.
+- Limite: ainda compartilha com o simulador o modelo `Booking` e o formato da tabela.
+
+## Verificador devolve a lista de violações
+- Por quê: é o mesmo formato do contrato e basta para os testes atuais.
+- Alternativa descartada: um objeto com veredito e estados antes e depois. Quem junta tudo isso é
+  o rastro (`Trace`), e o verificador continua simples.
+
+## Cenário em JSON declara o esperado de cada cliente
+- O que: cada arquivo traz pedido, estado inicial, quantas confirmações se perdem e as violações
+  esperadas do cliente ingênuo e do que reconcilia.
+- Por quê: o mesmo caso mostra o defeito e o controle correto, e um caso novo não exige código.
+- Alternativa descartada: um arquivo por cliente, que repetiria o pedido e o estado inicial.
+
+## Cenário inválido é recusado ao carregar
+- O que: campo desconhecido é erro, e a reunião original precisa existir uma única vez, ativa.
+- Por quê: um `status` digitado errado viraria "active" sem aviso e mudaria o caso testado.
+- Alternativa descartada: aceitar e descobrir o problema pelo resultado.
+
+## Estado inicial do veredito vem do JSON, não do banco
+- Por quê: se a carga gravar algo diferente do declarado, a diferença aparece como violação.
+- Alternativa descartada: reler o banco depois da carga, o que esconderia esse erro.
+
+## Estado é julgado mesmo quando o cliente desiste
+- O que: a execução captura só `AcknowledgementLost`. Qualquer outro erro interrompe a execução.
+- Por quê: desistir no meio também deixa estado gravado, e é esse estado que importa.
+- Alternativa descartada: capturar qualquer erro, o que esconderia defeitos do próprio código.
+
+## Cada cenário novo muda uma condição do caso de referência
+- O que: os 15 cenários da etapa 1G variam dono, título, data, histórico, fuso, texto com acento
+  ou quantidade de confirmações perdidas. Três deles não têm falha e o ingênuo também passa.
+- Por quê: quando um cenário falha, a condição que mudou aponta a causa. Os casos sem falha
+  mostram que o verificador não acusa à toa.
+- Alternativa descartada: gerar combinações automaticamente, com casos repetidos e difíceis de
+  explicar.
+- Limite: nenhum cenário viola `others_unchanged` nem `correct_owner`, porque os dois clientes não
+  cometem esses erros. Esses invariantes são cobertos só por `tests/test_contract.py`.
+
+## Replay repete as chamadas gravadas, não o agente
+- O que: o rastro guarda as chamadas às ferramentas em ordem. O replay repete todas em um banco novo,
+  com as mesmas falhas, e pede um veredito novo ao verificador.
+- Por quê: um modelo real pode responder diferente a cada vez e precisa de rede. As chamadas gravadas
+  sempre reproduzem o mesmo caso.
+- Alternativa descartada: rodar o agente de novo, o que testaria o agente e não o caso gravado.
+- Limite: o replay não mostra se uma versão nova do agente corrigiu o defeito. Para isso, é preciso
+  gravar de novo.
+
+## Veredito gravado é comparado, nunca reaproveitado
+- O que: o replay monta um rastro novo e compara todos os campos com o gravado. Qualquer diferença é
+  divergência, com código de saída 1. Reproduzir um defeito é sucesso, com código 0.
+- Por quê: um rastro adulterado ou desatualizado não pode se aprovar sozinho.
+- Alternativa descartada: sair com 1 sempre que houver violação. Os rastros do cliente ingênuo têm
+  violações de propósito.
+- Limite: a resposta do agente é copiada do rastro, porque o agente não roda. Mudar só esse texto
+  não aparece como divergência.
+
+## Rastro guarda o cenário inteiro e só aceita ferramentas conhecidas
+- O que: o rastro não lê `cases/`. Ferramenta ou campo desconhecido é erro ao carregar.
+- Por quê: o arquivo se reproduz sozinho, e o conteúdo dele é dado, não instrução.
+- Alternativa descartada: guardar só o nome do cenário. Editar o cenário mudaria o rastro antigo.
+- Limite: mudar um cenário ou cliente exige rodar `traceverdict record`. Um teste avisa se faltar.
+
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.
 - Alternativa descartada: instalar já na base.
+
+## CI em um único job no Ubuntu
+- O que: a cada push e pull request, instala pelo `uv.lock` e roda ruff (lint e formatação) e pytest.
+- Por quê: o desenvolvimento é no Windows, então o Linux é a segunda plataforma conferida.
+- Alternativa descartada: matriz com Windows e várias versões do Python. O projeto fixa o 3.12.
+
+## Fim de linha LF em todas as plataformas
+- O que: `.gitattributes` com `* text=auto eol=lf`.
+- Por quê: com `core.autocrlf=true`, o `record` fazia o git mostrar 40 rastros modificados sem
+  mudança de conteúdo.
+- Alternativa descartada: pedir para cada pessoa mudar a configuração do próprio git.

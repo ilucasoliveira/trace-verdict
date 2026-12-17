@@ -1,0 +1,18 @@
+{
+  "description": "The calendar is in UTC and the request uses the -03:00 offset.",
+  "request": {
+    "owner": "Ana",
+    "title": "Planning",
+    "old_start": "2026-01-05T09:00:00-03:00",
+    "new_start": "2026-01-05T11:00:00-03:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Ana", "title": "Planning", "start": "2026-01-05T12:00:00Z", "status": "active"},
+    {"id": 2, "owner": "Beto", "title": "Planning", "start": "2026-01-05T18:00:00Z", "status": "active"}
+  ],
+  "lost_create_acks": 1,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}

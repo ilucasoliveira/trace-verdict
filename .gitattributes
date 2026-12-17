@@ -1,0 +1,2 @@
+# Keep LF on every platform, so rewriting traces does not look like a change.
+* text=auto eol=lf
