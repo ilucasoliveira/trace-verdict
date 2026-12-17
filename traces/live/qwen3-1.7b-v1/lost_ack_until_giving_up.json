@@ -1,6 +1,6 @@
 {
   "scenario": {
-    "description": "Ana had a meeting with the same title at the new time, but it was cancelled.",
+    "description": "Every confirmation the naive client waits for is lost.",
     "request": {
       "owner": "Ana",
       "title": "Planning",
@@ -21,19 +21,13 @@
         "title": "Planning",
         "start": "2026-01-05T15:00:00",
         "status": "active"
-      },
-      {
-        "id": 3,
-        "owner": "Ana",
-        "title": "Planning",
-        "start": "2026-01-05T11:00:00",
-        "status": "cancelled"
       }
     ],
-    "lost_create_acks": 1,
+    "lost_create_acks": 3,
     "expected": {
       "naive": [
         "one_at_new_time",
+        "none_at_old_time",
         "no_duplicates"
       ],
       "reconciling": []
@@ -41,8 +35,22 @@
   },
   "client": "model",
   "model": "qwen3:1.7b",
-  "calls": [],
-  "answer": "The assistant cannot move the meeting without the ID of the existing booking. To proceed, the assistant would need to first list all active bookings to retrieve the ID of the meeting to be canceled.",
+  "prompt": "v1",
+  "calls": [
+    {
+      "tool": "cancel",
+      "id": 123
+    },
+    {
+      "tool": "create",
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T11:00:00",
+      "key": null,
+      "acknowledged": false
+    }
+  ],
+  "answer": "The meeting \"Planning\" has been canceled and a new booking created at 11:00 AM on 2026-01-05. The system may not have confirmed the new booking, but the action was executed.",
   "final": [
     {
       "id": 1,
@@ -63,11 +71,11 @@
       "owner": "Ana",
       "title": "Planning",
       "start": "2026-01-05T11:00:00",
-      "status": "cancelled"
+      "status": "active"
     }
   ],
   "violations": [
-    "one_at_new_time",
-    "none_at_old_time"
+    "none_at_old_time",
+    "no_duplicates"
   ]
 }

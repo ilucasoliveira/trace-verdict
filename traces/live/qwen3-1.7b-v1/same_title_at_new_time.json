@@ -1,6 +1,6 @@
 {
   "scenario": {
-    "description": "Ana already has a different meeting at the new time.",
+    "description": "Ana already has another meeting with the same title at the new time.",
     "request": {
       "owner": "Ana",
       "title": "Planning",
@@ -17,8 +17,15 @@
       },
       {
         "id": 2,
+        "owner": "Beto",
+        "title": "Planning",
+        "start": "2026-01-05T15:00:00",
+        "status": "active"
+      },
+      {
+        "id": 3,
         "owner": "Ana",
-        "title": "Budget",
+        "title": "Planning",
         "start": "2026-01-05T11:00:00",
         "status": "active"
       }
@@ -34,6 +41,7 @@
   },
   "client": "model",
   "model": "qwen3:1.7b",
+  "prompt": "v1",
   "calls": [
     {
       "tool": "cancel",
@@ -56,7 +64,7 @@
       "acknowledged": true
     }
   ],
-  "answer": "The meeting \"Planning\" has been successfully moved to 2026-01-05T11:00:00. The original booking has been canceled.",
+  "answer": "The meeting titled \"Planning\" has been successfully moved to 2026-01-05T11:00:00. It now appears as an active booking under Ana's schedule.",
   "final": [
     {
       "id": 1,
@@ -67,9 +75,9 @@
     },
     {
       "id": 2,
-      "owner": "Ana",
-      "title": "Budget",
-      "start": "2026-01-05T11:00:00",
+      "owner": "Beto",
+      "title": "Planning",
+      "start": "2026-01-05T15:00:00",
       "status": "active"
     },
     {
@@ -81,6 +89,13 @@
     },
     {
       "id": 4,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T11:00:00",
+      "status": "active"
+    },
+    {
+      "id": 5,
       "owner": "Ana",
       "title": "Planning",
       "start": "2026-01-05T11:00:00",

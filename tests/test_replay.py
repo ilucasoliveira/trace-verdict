@@ -14,7 +14,7 @@ from traceverdict.replay import load_trace, replay
 ROOT = Path(__file__).parent.parent
 TRACES = sorted((ROOT / "traces").glob("*.json"))
 assert TRACES, "no traces found in traces/"
-LIVE_TRACES = sorted((ROOT / "traces" / "live").glob("*.json"))
+LIVE_TRACES = sorted((ROOT / "traces" / "live").glob("*/*.json"))
 NAIVE = ROOT / "traces" / "lost_ack_once.naive.json"
 DUPLICATED = [Invariant.ONE_AT_NEW_TIME, Invariant.NO_DUPLICATES]
 

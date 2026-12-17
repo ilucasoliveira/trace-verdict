@@ -192,7 +192,8 @@
 - Por quê: `record` regrava os rastros de controle e o teste exige igualdade com o código. O modelo
   precisa de rede e pode mudar de resposta, então não entra nessa conferência.
 - Alternativa descartada: misturar tudo em `traces/`.
-- Limite: rodar outro modelo sobrescreve o rastro do anterior. Comparar versões é da Fase 3.
+- Desde a Fase 3 há uma pasta por versão (`traces/live/<modelo>-<prompt>/`), então uma não apaga a
+  outra.
 
 ## Ollama é um serviço opcional do Compose
 - O que: `docker compose up` sobe só a API. `--profile live` acrescenta o servidor do modelo.
@@ -222,3 +223,19 @@
   0 e semente fixa. Os rastros gravados são o que torna cada caso reproduzível.
 - Alternativa descartada: publicar uma taxa de acerto como medida do modelo. Cinco execuções por
   cenário são da Fase 4.
+
+## Uma versão do agente é o modelo mais o pedido de sistema
+- O que: `PROMPTS` guarda os pedidos `v1` e `v2`, e o rastro registra qual foi usado. `v2` é o `v1` mais
+  uma frase: depois de um erro, consultar a agenda antes de repetir.
+- Por quê: só uma coisa muda entre as duas versões, então a diferença mede essa mudança. O `v1` continua
+  sem falar da confirmação perdida e serve de base.
+- Alternativa descartada: editar o pedido antigo. Os rastros já gravados passariam a mentir.
+
+## Comparação é feita por par, não pela taxa de acerto
+- O que: `compare.py` cruza o mesmo cenário nas duas versões e separa corrigidos, regredidos, os dois
+  passaram e os dois falharam. `compare` sai com código 1 se houver regressão.
+- Por quê: duas versões com a mesma taxa podem falhar em cenários diferentes. A taxa esconderia isso.
+- Cenário julgado só de um lado (erro de infraestrutura) fica como `unpaired`, fora da conta.
+- Se o cenário foi editado entre as execuções, a comparação para com erro: não seria o mesmo teste.
+- Alternativa descartada: comparar só os totais.
+- Limite: uma execução por cenário não separa efeito de sorte. Repetições são da Fase 4.

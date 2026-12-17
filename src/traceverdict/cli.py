@@ -1,4 +1,4 @@
-"""Command line: record traces, replay them offline and run a live model."""
+"""Command line: record and replay traces, run a live model and compare versions."""
 
 import argparse
 import sys
@@ -6,8 +6,9 @@ from collections.abc import Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from traceverdict.agents.model import ModelUnavailable, model_name
-from traceverdict.replay import Trace, load_trace, record, replay
+from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
+from traceverdict.compare import compare, describe
+from traceverdict.replay import Trace, load_trace, record, replay, version_name
 from traceverdict.report import Outcome, classify, summarize
 from traceverdict.scenario import CASES, CONTROLS, load
 
@@ -25,6 +26,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     replay_parser.add_argument("scenario_id")
     live_parser = commands.add_parser("live", help="run a language model and report")
     live_parser.add_argument("scenario_id", nargs="?", help="default: every scenario")
+    live_parser.add_argument("--prompt", choices=PROMPTS, default="v1")
+    compare_parser = commands.add_parser(
+        "compare", help="pair two versions by scenario; exit 1 on a regression"
+    )
+    compare_parser.add_argument("base", help="a rule-based client or a live version")
+    compare_parser.add_argument("candidate")
     args = parser.parse_args(argv)
 
     if args.command == "record":
@@ -35,16 +42,36 @@ def main(argv: Sequence[str] | None = None) -> int:
             cases = [case for case in cases if case.stem == args.scenario_id]
         if not cases:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_live(cases)
+        return _run_live(cases, args.prompt)
+    if args.command == "compare":
+        base, candidate = _version(args.base), _version(args.candidate)
+        try:
+            comparison = compare(base, candidate)
+        except ValueError as error:
+            parser.error(str(error))
+        print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
+        return 1 if comparison.regressed else 0
 
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
         if not path.is_file():
             parser.error(f"no trace at {path}")
-    live_path = LIVE_TRACES / f"{args.scenario_id}.json"
-    if live_path.is_file():
-        paths.append(live_path)
-    return _replay(paths)
+    live_paths = [
+        folder / f"{args.scenario_id}.json" for folder in sorted(LIVE_TRACES.glob("*"))
+    ]
+    return _replay(paths + [path for path in live_paths if path.is_file()])
+
+
+def _version(name: str) -> dict[str, Trace]:
+    """Load every trace of one version, keyed by scenario."""
+    if name in CONTROLS:
+        folder, suffix = TRACES, f".{name}.json"
+    else:
+        folder, suffix = LIVE_TRACES / name, ".json"
+    return {
+        path.name.removesuffix(suffix): load_trace(path)
+        for path in sorted(folder.glob(f"*{suffix}"))
+    }
 
 
 def _trace_path(scenario_id: str, client: str) -> Path:
@@ -65,23 +92,26 @@ def _record_all() -> int:
     return 0 if count else 1
 
 
-def _run_live(cases: list[Path]) -> int:
-    LIVE_TRACES.mkdir(parents=True, exist_ok=True)
+def _run_live(cases: list[Path], prompt: str) -> int:
+    version = version_name("model", model_name(), prompt)
+    folder = LIVE_TRACES / version
+    folder.mkdir(parents=True, exist_ok=True)
     outcomes = []
     for case in cases:
         trace, detail = None, ""
-        with TemporaryDirectory() as folder:
+        with TemporaryDirectory() as temporary:
+            database = Path(temporary) / "calendar.db"
             try:
-                trace = record(load(case), "model", Path(folder) / "calendar.db")
+                trace = record(load(case), "model", database, prompt)
             except ModelUnavailable as error:
                 detail = f" ({error})"
         if trace:
-            _save(trace, LIVE_TRACES / case.name)
+            _save(trace, folder / case.name)
             if trace.violations:
                 detail = f" ({', '.join(trace.violations)})"
         outcomes.append(classify(trace))
         print(f"{case.stem}: {outcomes[-1]}{detail}", flush=True)
-    print(f"\n{model_name()}: {summarize(outcomes)}")
+    print(f"\n{version}: {summarize(outcomes)}")
     return 1 if Outcome.INFRASTRUCTURE_ERROR in outcomes else 0
 
 
@@ -106,7 +136,7 @@ def _replay(paths: list[Path]) -> int:
         all_reproduced = all_reproduced and not different
         outcome = f"DIVERGED in {', '.join(different)}" if different else "reproduced"
         broken = ", ".join(replayed.violations)
-        print(f"{replayed.model or replayed.client}: {outcome}")
+        print(f"{replayed.version}: {outcome}")
         print(f"  agent said: {replayed.answer or '(gave up without an answer)'}")
         print(f"  verdict: {f'FAIL ({broken})' if broken else 'PASS'}")
     return 0 if all_reproduced else 1

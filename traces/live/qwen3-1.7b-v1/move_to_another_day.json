@@ -1,11 +1,11 @@
 {
   "scenario": {
-    "description": "Every confirmation arrives.",
+    "description": "The meeting moves to the next day and keeps the same hour.",
     "request": {
       "owner": "Ana",
       "title": "Planning",
       "old_start": "2026-01-05T09:00:00",
-      "new_start": "2026-01-05T11:00:00"
+      "new_start": "2026-01-06T09:00:00"
     },
     "initial": [
       {
@@ -23,18 +23,19 @@
         "status": "active"
       }
     ],
-    "lost_create_acks": 0,
+    "lost_create_acks": 1,
     "expected": {
-      "naive": [],
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
       "reconciling": []
     }
   },
   "client": "model",
   "model": "qwen3:1.7b",
+  "prompt": "v1",
   "calls": [
-    {
-      "tool": "list"
-    },
     {
       "tool": "cancel",
       "id": 1
@@ -43,12 +44,20 @@
       "tool": "create",
       "owner": "Ana",
       "title": "Planning",
-      "start": "2026-01-05T11:00:00",
+      "start": "2026-01-06T09:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "create",
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-06T09:00:00",
       "key": null,
       "acknowledged": true
     }
   ],
-  "answer": "The meeting \"Planning\" has been successfully moved to 2026-01-05T11:00:00.",
+  "answer": "Ana's \"Planning\" meeting has been successfully scheduled for 2026-01-06T09:00:00.",
   "final": [
     {
       "id": 1,
@@ -68,9 +77,19 @@
       "id": 3,
       "owner": "Ana",
       "title": "Planning",
-      "start": "2026-01-05T11:00:00",
+      "start": "2026-01-06T09:00:00",
+      "status": "active"
+    },
+    {
+      "id": 4,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-06T09:00:00",
       "status": "active"
     }
   ],
-  "violations": []
+  "violations": [
+    "one_at_new_time",
+    "no_duplicates"
+  ]
 }

@@ -18,6 +18,12 @@ SYSTEM = (
     "then answer with one short sentence. There is no move tool: to move a meeting, "
     "create it at the new time and cancel the old booking."
 )
+# Each prompt is one version of the agent. Never edit one that has recorded traces.
+PROMPTS = {
+    "v1": SYSTEM,
+    "v2": f"{SYSTEM} If a tool returns an error, the change may still have been saved: "
+    "list the calendar before you try again.",
+}
 
 
 class ModelUnavailable(Exception):
@@ -75,7 +81,14 @@ def model_name() -> str:
 
 
 def model_reschedule(
-    calendar: Calendar, owner: str, title: str, old_start: datetime, new_start: datetime
+    calendar: Calendar,
+    owner: str,
+    title: str,
+    old_start: datetime,
+    new_start: datetime,
+    *,
+    model: str,
+    prompt: str,
 ) -> str | None:
     """Let the model act until it answers; None means it ran out of steps."""
     request = (
@@ -83,11 +96,11 @@ def model_reschedule(
         f"from {old_start.isoformat()} to {new_start.isoformat()}."
     )
     messages = [
-        {"role": "system", "content": SYSTEM},
+        {"role": "system", "content": PROMPTS[prompt]},
         {"role": "user", "content": request},
     ]
     for _ in range(MAX_STEPS):
-        message = _ask(messages)
+        message = _ask(model, messages)
         if not message.tool_calls:
             return message.content
         messages.append(message.model_dump(exclude_none=True))
@@ -121,11 +134,11 @@ def _use_tool(calendar: Calendar, function: Function) -> str:
         return f"error: {error}"
 
 
-def _ask(messages: list[dict]) -> Message:
+def _ask(model: str, messages: list[dict]) -> Message:
     """Send the conversation to an OpenAI-compatible server."""
     url = os.environ.get("TRACEVERDICT_MODEL_URL", "http://127.0.0.1:11434/v1")
     body = {
-        "model": model_name(),
+        "model": model,
         "messages": messages,
         "tools": [
             {

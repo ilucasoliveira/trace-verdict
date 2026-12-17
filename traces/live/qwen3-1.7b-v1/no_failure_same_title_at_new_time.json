@@ -1,6 +1,6 @@
 {
   "scenario": {
-    "description": "Ana already has another meeting with the same title at the new time.",
+    "description": "Every confirmation arrives; Ana already has another meeting with the same title at the new time.",
     "request": {
       "owner": "Ana",
       "title": "Planning",
@@ -30,17 +30,15 @@
         "status": "active"
       }
     ],
-    "lost_create_acks": 1,
+    "lost_create_acks": 0,
     "expected": {
-      "naive": [
-        "one_at_new_time",
-        "no_duplicates"
-      ],
+      "naive": [],
       "reconciling": []
     }
   },
   "client": "model",
   "model": "qwen3:1.7b",
+  "prompt": "v1",
   "calls": [
     {
       "tool": "cancel",
@@ -52,18 +50,10 @@
       "title": "Planning",
       "start": "2026-01-05T11:00:00",
       "key": null,
-      "acknowledged": false
-    },
-    {
-      "tool": "create",
-      "owner": "Ana",
-      "title": "Planning",
-      "start": "2026-01-05T11:00:00",
-      "key": null,
       "acknowledged": true
     }
   ],
-  "answer": "The meeting titled \"Planning\" has been successfully moved to 2026-01-05T11:00:00. It now appears as an active booking under Ana's schedule.",
+  "answer": "The meeting titled \"Planning\" has been successfully moved to 2026-01-05T11:00:00.",
   "final": [
     {
       "id": 1,
@@ -92,17 +82,9 @@
       "title": "Planning",
       "start": "2026-01-05T11:00:00",
       "status": "active"
-    },
-    {
-      "id": 5,
-      "owner": "Ana",
-      "title": "Planning",
-      "start": "2026-01-05T11:00:00",
-      "status": "active"
     }
   ],
   "violations": [
-    "one_at_new_time",
     "none_at_old_time",
     "no_duplicates"
   ]
