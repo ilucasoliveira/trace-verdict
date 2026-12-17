@@ -21,6 +21,7 @@
   no total. Commit na branch `feat/replay`.
 - Fase 1, etapa 1I: CI no GitHub Actions (`.github/workflows/ci.yml`) com ruff e pytest. Commit na
   branch `feat/ci`.
+- Fase 1: `README.md` em inglês com o diff de estado. Commit na branch `docs/readme`.
 
 ## Em andamento
 - Etapas 1D, 1E, 1F, 1G e 1H: aguardando o Lucas testar.
@@ -28,4 +29,4 @@
   ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
 
 ## Próximo passo
-- README em inglês com o diff de estado e a tag v0.1.0.
+- Merge na `main` e tag v0.1.0, quando o Lucas pedir. A licença do repositório ainda não foi escolhida.
