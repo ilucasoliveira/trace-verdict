@@ -78,3 +78,7 @@ Run both commands from the repository root.
 - The calendar is a SQLite simulator, not a real calendar service.
 - `replay` does not run the client, so it cannot tell whether a changed client fixed a bug.
   The agent's answer is copied from the trace.
+
+## License
+
+[MIT](LICENSE)

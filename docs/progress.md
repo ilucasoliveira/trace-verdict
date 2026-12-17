@@ -31,4 +31,4 @@
   ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
 
 ## Próximo passo
-- Merge na `main` e tag v0.1.0, quando o Lucas pedir. A licença do repositório ainda não foi escolhida.
+- Merge na `main` e tag v0.1.0, quando o Lucas pedir. Licença MIT já incluída.
