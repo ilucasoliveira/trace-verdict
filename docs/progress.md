@@ -6,8 +6,10 @@
   `tests/test_contract.py`. 8 testes passando. Commit na branch `feat/contract`.
 
 ## Em andamento
-- Etapa 1B: aguardando o Lucas testar, fazer push e abrir o PR.
+- Etapa 1C: simulador SQLite, na branch `feat/simulator` (criada, sem código ainda).
+- Sem PR por enquanto: os commits se acumulam localmente e só o Lucas faz push. Como a `main`
+  ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
 
 ## Próximo passo
-- Etapa 1C: simulador SQLite (`src/traceverdict/simulator.py`) com `list`, `create`, `cancel` e
-  a falha "confirmação perdida após commit". Mostrar o plano e esperar o ok antes de codar.
+- `src/traceverdict/simulator.py` com `list`, `create`, `cancel` e a falha "confirmação perdida
+  após commit". Mostrar o plano e esperar o ok antes de codar.
