@@ -5,13 +5,17 @@ from typing import Literal, Self
 
 from pydantic import BaseModel, NonNegativeInt, model_validator
 
+from traceverdict.agents.model import model_reschedule
 from traceverdict.agents.rules import naive_reschedule, reconciling_reschedule
 from traceverdict.contract import Booking, Invariant, RescheduleContract
 
 CASES = Path("cases")
 
-Client = Literal["naive", "reconciling"]
-CLIENTS = {"naive": naive_reschedule, "reconciling": reconciling_reschedule}
+# Controls are rule-based and predictable, so a scenario can declare their result.
+Control = Literal["naive", "reconciling"]
+CONTROLS = {"naive": naive_reschedule, "reconciling": reconciling_reschedule}
+Client = Control | Literal["model"]
+CLIENTS = {**CONTROLS, "model": model_reschedule}
 
 
 class Scenario(BaseModel):
@@ -19,7 +23,7 @@ class Scenario(BaseModel):
     request: RescheduleContract
     initial: list[Booking]
     lost_create_acks: NonNegativeInt
-    expected: dict[Client, list[Invariant]]
+    expected: dict[Control, list[Invariant]]
 
     @model_validator(mode="after")
     def _has_one_original(self) -> Self:

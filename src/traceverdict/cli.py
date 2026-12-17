@@ -6,7 +6,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from traceverdict.replay import Trace, load_trace, record, replay
-from traceverdict.scenario import CASES, CLIENTS, load
+from traceverdict.scenario import CASES, CONTROLS, load
 
 TRACES = Path("traces")
 
@@ -22,7 +22,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.command == "record":
         return _record_all()
 
-    paths = [_trace_path(args.scenario_id, client) for client in CLIENTS]
+    paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
         if not path.is_file():
             parser.error(f"no trace at {path}")
@@ -38,7 +38,7 @@ def _record_all() -> int:
     count = 0
     for case in sorted(CASES.glob("*.json")):
         scenario = load(case)
-        for client in CLIENTS:
+        for client in CONTROLS:
             with TemporaryDirectory() as folder:
                 trace = record(scenario, client, Path(folder) / "calendar.db")
             _trace_path(case.stem, client).write_text(

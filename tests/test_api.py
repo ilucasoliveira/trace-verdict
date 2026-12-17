@@ -4,6 +4,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from scripted_model import RETRIES, use
 
 from traceverdict.api import app
 from traceverdict.replay import load_trace, replay
@@ -51,6 +52,20 @@ def test_invalid_input_is_rejected(api):
     body = {"scenario_id": "lost_ack_once", "client": "unknown"}
     assert api.post("/runs", json=body).status_code == 422
     assert api.get("/runs/not-a-uuid").status_code == 422
+
+
+def test_model_run_is_judged(api, model_server):
+    model_server.replies = [*RETRIES]
+    body = {"scenario_id": "lost_ack_once", "client": "model"}
+    trace = api.post("/runs", json=body).json()["trace"]
+    assert trace["violations"] == ["one_at_new_time", "no_duplicates"]
+
+
+def test_model_server_failure_saves_no_run(api, model_server, tmp_path):
+    model_server.replies = [use("list"), (500, {})]
+    body = {"scenario_id": "lost_ack_once", "client": "model"}
+    assert api.post("/runs", json=body).status_code == 503
+    assert not (tmp_path / "runs").exists()
 
 
 def test_unknown_run_is_not_found(api):

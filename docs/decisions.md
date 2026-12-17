@@ -145,3 +145,30 @@
 - O que: a API lista `cases/` e procura o nome pedido nessa lista.
 - Por quê: o texto recebido nunca vira caminho, então `../` não alcança outros arquivos.
 - Alternativa descartada: montar o caminho com o texto recebido e tentar limpar.
+
+## Modelo acessado pela API compatível com OpenAI, sem biblioteca nova
+- O que: `agents/model.py` chama `/v1/chat/completions` com `urllib`. Endereço e nome do modelo vêm
+  de `TRACEVERDICT_MODEL_URL` e `TRACEVERDICT_MODEL`.
+- Por quê: Ollama e llama.cpp oferecem o mesmo endereço, e é uma única chamada HTTP.
+- Alternativa descartada: biblioteca do Ollama ou da OpenAI, uma dependência a mais para um POST.
+
+## Erro de ferramenta volta para o modelo, erro do servidor interrompe a execução
+- O que: confirmação perdida, id inexistente ou argumento inválido viram texto para o modelo decidir.
+  Servidor fora do ar ou resposta fora do formato vira `ModelUnavailable`, sem rastro nem veredito.
+- Por quê: o primeiro grupo mede o modelo. O segundo não diz nada sobre ele.
+- Alternativa descartada: tratar tudo como falha da execução, o que culparia o modelo por um timeout.
+- Limite: chamada recusada antes de chegar à agenda não aparece no rastro, porque não muda o estado.
+
+## Cenário só declara o esperado dos clientes de regras
+- O que: `CONTROLS` são os dois clientes de regras. `CLIENTS` acrescenta o modelo.
+- Por quê: o resultado do modelo é o que se quer medir, não algo que se declara antes.
+- Alternativa descartada: uma expectativa por modelo, que mudaria a cada versão dele.
+
+## Pedido ao modelo não menciona que a confirmação pode se perder
+- Por quê: avisar ensinaria a resposta certa e esconderia o defeito que o projeto procura.
+- Alternativa descartada: orientar o modelo a consultar a agenda antes de repetir.
+
+## Modelo tem limite de passos
+- O que: depois de 10 respostas com chamadas de ferramenta, a execução para e o estado é julgado.
+- Por quê: um modelo em laço não pode travar o relatório, e o que ele deixou gravado ainda importa.
+- Alternativa descartada: descartar a execução, o que esconderia uma falha do modelo.

@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
+from traceverdict.agents.model import ModelUnavailable
 from traceverdict.replay import Trace, load_trace, record
 from traceverdict.scenario import CASES, Client, load
 
@@ -33,12 +34,12 @@ def create_run(request: RunRequest) -> Run:
     if request.scenario_id not in cases:
         raise HTTPException(404, "unknown scenario")
 
+    scenario = load(cases[request.scenario_id])
     with TemporaryDirectory() as folder:
-        trace = record(
-            load(cases[request.scenario_id]),
-            request.client,
-            Path(folder) / "calendar.db",
-        )
+        try:
+            trace = record(scenario, request.client, Path(folder) / "calendar.db")
+        except ModelUnavailable as error:
+            raise HTTPException(503, f"model server failed: {error}") from error
     run = Run(id=uuid4(), trace=trace)
     RUNS.mkdir(exist_ok=True)
     _run_path(run.id).write_text(trace.model_dump_json(indent=2), encoding="utf-8")
