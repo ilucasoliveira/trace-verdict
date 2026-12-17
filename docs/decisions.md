@@ -36,6 +36,18 @@
 - Alternativa descartada: consultar se a chave existe e depois inserir.
 - Limite: repetir a chave com outros dados devolve a reserva antiga, sem erro.
 
+## Cliente correto reconcilia consultando o estado
+- O que: quando a confirmação se perde, ele lista a agenda e procura uma reserva nova com o
+  dono, o título e o horário pedidos. Ids que já existiam antes não contam como prova.
+- Por quê: funciona mesmo quando a ferramenta não aceita chave de idempotência.
+- Alternativa descartada: repetir com a mesma chave. É mais segura com chamadas simultâneas,
+  mas depende do suporte da ferramenta.
+- Limite: se a reserva não aparece na consulta, ele devolve o erro em vez de tentar de novo.
+
+## Reunião antiga só é cancelada depois que a nova foi confirmada
+- Por quê: se a criação falhar, a pessoa ainda tem a reunião original.
+- Alternativa descartada: cancelar primeiro, o que poderia deixar a pessoa sem reunião.
+
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.
 - Alternativa descartada: instalar já na base.
