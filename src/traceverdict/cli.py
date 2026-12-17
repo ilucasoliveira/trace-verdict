@@ -1,6 +1,7 @@
 """Command line: record traces, replay them offline and run a live model."""
 
 import argparse
+import sys
 from collections.abc import Sequence
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -15,6 +16,8 @@ LIVE_TRACES = TRACES / "live"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    # A model may answer with characters that a Windows console cannot print.
+    sys.stdout.reconfigure(errors="replace")
     parser = argparse.ArgumentParser(prog="traceverdict", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("record", help="run every scenario and rewrite its traces")

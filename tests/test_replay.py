@@ -1,4 +1,7 @@
+import os
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -72,6 +75,24 @@ def test_cli_reports_a_false_recorded_verdict(tmp_path, monkeypatch, capsys):
     output = capsys.readouterr().out
     assert "naive: DIVERGED in violations" in output
     assert "reconciling: reproduced" in output
+
+
+def test_cli_prints_an_answer_the_console_cannot_encode(tmp_path):
+    shutil.copytree(ROOT / "traces", tmp_path / "traces")
+    trace = load_trace(NAIVE)
+    trace.answer = "Done \u2705"
+    (tmp_path / "traces" / NAIVE.name).write_text(
+        trace.model_dump_json(), encoding="utf-8"
+    )
+    code = "from traceverdict.cli import main; main(['replay', 'lost_ack_once'])"
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env={**os.environ, "PYTHONIOENCODING": "cp1252"},
+        capture_output=True,
+        check=True,
+    )
+    assert b"agent said: Done ?" in result.stdout
 
 
 def test_cli_rejects_an_unknown_scenario(monkeypatch, capsys):
