@@ -307,3 +307,23 @@
 - O que: `batch` com o mesmo nome refaz só as execuções pendentes e as que ficaram sem veredito.
 - Por quê: o servidor fora do ar não diz nada sobre o agente. Reprovação é resultado, então não se repete.
 - Alternativa descartada: tentar de novo na hora, sem limite, com o servidor ainda fora do ar.
+
+## Telemetria só sai se houver endereço configurado
+- O que: sem `OTEL_EXPORTER_OTLP_ENDPOINT`, nada é enviado. Só `live`, `batch` e a API configuram o envio;
+  `replay` continua sem rede.
+- Por quê: OTLP é o padrão, então qualquer coletor serve e o projeto não precisa escolher um.
+- Alternativa descartada: subir um Jaeger no Compose, mais um serviço para manter.
+
+## Span guarda o tipo do erro, nunca a mensagem
+- O que: `telemetry.span` desliga o registro automático de exceções do OpenTelemetry.
+- Por quê: a mensagem de um erro de validação cita o que o modelo escreveu, e aí pode ir o nome da
+  pessoa. Com o registro ligado, o teste de vazamento falha (conferido).
+- Alternativa descartada: filtrar nomes da mensagem. Um texto livre sempre escapa do filtro.
+
+## Exportação troca nomes e confere o próprio resultado
+- O que: dono, título e chave viram `owner-1`, `title-1`, `key-1`. Descrição e resposta viram `removed`.
+  Antes de gravar, o rastro exportado é reexecutado e precisa dar o mesmo veredito.
+- Por quê: nomes iguais continuam iguais, então a duplicata ainda aparece sem dizer de quem é.
+- Alternativa descartada: apagar os campos, o que destruiria a prova.
+- Limite: datas, ids e o nome do arquivo do cenário continuam iguais. Quem tiver a agenda original
+  consegue ligar os horários às pessoas.

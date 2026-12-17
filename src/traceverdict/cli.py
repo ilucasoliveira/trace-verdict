@@ -12,6 +12,7 @@ import psycopg
 
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
 from traceverdict.compare import compare, describe
+from traceverdict.export import anonymize
 from traceverdict.manifest import (
     connect,
     pending,
@@ -23,6 +24,7 @@ from traceverdict.manifest import (
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
 from traceverdict.report import Outcome, classify, describe_usage, summarize
 from traceverdict.scenario import CASES, CONTROLS, Scenario, load
+from traceverdict.telemetry import configure
 
 TRACES = Path("traces")
 LIVE_TRACES = TRACES / "live"
@@ -53,8 +55,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     batch_parser.add_argument(
         "--workers", type=int, choices=range(1, 17), default=1, metavar="1-16"
     )
+    export_parser = commands.add_parser(
+        "export", help="copy the traces of one version without personal data"
+    )
+    export_parser.add_argument("version")
+    export_parser.add_argument("folder", type=Path, help="must not exist yet")
+    export_parser.add_argument("--batch", help="read the runs from this batch")
     args = parser.parse_args(argv)
 
+    if args.command in ("live", "batch"):  # The other commands stay offline.
+        configure()
     try:
         return _run(parser, args)
     except psycopg.OperationalError as error:
@@ -91,6 +101,21 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         if not scenarios:
             parser.error(f"no scenario to run in {CASES}")
         return _run_batch(args.name, args.version, scenarios, args.workers)
+    if args.command == "export":
+        try:
+            safe = {
+                id: anonymize(trace)
+                for id, trace in _version(args.version, args.batch).items()
+            }
+            if not safe:
+                parser.error(f"no trace of {args.version}")
+            args.folder.mkdir(parents=True)  # Never writes over other traces.
+        except (ValueError, FileExistsError) as error:
+            parser.error(str(error))
+        for id, trace in safe.items():
+            _save(trace, args.folder / f"{id}.json")
+        print(f"{len(safe)} traces exported to {args.folder}")
+        return 0
 
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:

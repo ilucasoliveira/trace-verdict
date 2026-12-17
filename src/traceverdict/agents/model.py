@@ -9,6 +9,7 @@ from urllib.request import Request, urlopen
 from pydantic import BaseModel, Field, NonNegativeInt, ValidationError
 
 from traceverdict.simulator import AcknowledgementLost, Calendar
+from traceverdict.telemetry import span
 
 MAX_STEPS = 10
 MAX_TOKENS = 4096
@@ -110,7 +111,14 @@ def model_reschedule(
         {"role": "user", "content": request},
     ]
     for _ in range(MAX_STEPS):
-        reply = _ask(model, messages)
+        with span("model call", **{"gen_ai.request.model": model}) as current:
+            reply = _ask(model, messages)
+            current.set_attribute(
+                "gen_ai.usage.input_tokens", reply.usage.prompt_tokens
+            )
+            current.set_attribute(
+                "gen_ai.usage.output_tokens", reply.usage.completion_tokens
+            )
         tokens.prompt_tokens += reply.usage.prompt_tokens
         tokens.completion_tokens += reply.usage.completion_tokens
         message = reply.choices[0].message

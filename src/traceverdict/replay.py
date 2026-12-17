@@ -15,6 +15,7 @@ from traceverdict.agents.model import Tokens, model_name
 from traceverdict.contract import Booking, Invariant
 from traceverdict.scenario import CLIENTS, Client, Scenario
 from traceverdict.simulator import AcknowledgementLost, Calendar
+from traceverdict.telemetry import span
 from traceverdict.verifier import read_state, verify
 
 
@@ -69,7 +70,8 @@ class RecordingCalendar(Calendar):
 
     def list(self) -> list[Booking]:
         self.calls.append(ListCall())
-        return super().list()
+        with span("tool list"):
+            return super().list()
 
     def create(
         self, owner: str, title: str, start: datetime, key: str | None = None
@@ -78,13 +80,15 @@ class RecordingCalendar(Calendar):
             owner=owner, title=title, start=start, key=key, acknowledged=False
         )
         self.calls.append(call)
-        booking = super().create(owner, title, start, key)
+        with span("tool create"):
+            booking = super().create(owner, title, start, key)
         call.acknowledged = True
         return booking
 
     def cancel(self, id: int) -> None:
         self.calls.append(CancelCall(id=id))
-        super().cancel(id)
+        with span("tool cancel"):
+            super().cancel(id)
 
 
 def version_name(client: Client, model: str | None, prompt: str | None) -> str:
@@ -158,12 +162,18 @@ def _run(
     prompt: str | None = None,
     usage: Usage | None = None,
 ) -> Trace:
-    with closing(RecordingCalendar(path, scenario.lost_create_acks)) as calendar:
+    name = version_name(client, model, prompt)
+    with (
+        span("run", **{"traceverdict.version": name}) as current,
+        closing(RecordingCalendar(path, scenario.lost_create_acks)) as calendar,
+    ):
         calendar.seed(scenario.initial)
         try:
             answer = act(calendar)
         except AcknowledgementLost:
             answer = None  # The client gave up; what it left behind is still judged.
+        violations = verify(scenario.request, scenario.initial, path)
+        current.set_attribute("traceverdict.violations", violations)
     return Trace(
         scenario=scenario,
         client=client,
@@ -173,5 +183,5 @@ def _run(
         calls=calendar.calls,
         answer=answer,
         final=read_state(path),
-        violations=verify(scenario.request, scenario.initial, path),
+        violations=violations,
     )

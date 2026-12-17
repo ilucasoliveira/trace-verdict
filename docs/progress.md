@@ -51,10 +51,13 @@
   `tests/test_manifest.py`. 184 testes no total. Commit local na branch `feat/manifest`.
 - Fase 3, etapa 3D: `batch --workers`, trava por linha e retomada depois de o processo morrer. 188
   testes no total. Commit local na branch `feat/concurrent-batch`.
+- Fase 3, etapa 3E: spans do OpenTelemetry (`src/traceverdict/telemetry.py`) e comando
+  `traceverdict export` (`src/traceverdict/export.py`). 258 testes no total. Commit local na branch
+  `feat/telemetry`.
 
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 em commits locais, com as etapas 3A a 3F aprovadas em 2026-12-17.
 
 ## Próximo passo
-- Etapa 3E: telemetria com OpenTelemetry e exportação de rastros sem dados pessoais.
+- Etapa 3F: rodar `v1` e `v2` no Qwen, atualizar o README e a versão.
