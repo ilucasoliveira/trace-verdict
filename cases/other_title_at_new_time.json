@@ -1,0 +1,18 @@
+{
+  "description": "Ana already has a different meeting at the new time.",
+  "request": {
+    "owner": "Ana",
+    "title": "Planning",
+    "old_start": "2026-01-05T09:00:00",
+    "new_start": "2026-01-05T11:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Ana", "title": "Planning", "start": "2026-01-05T09:00:00", "status": "active"},
+    {"id": 2, "owner": "Ana", "title": "Budget", "start": "2026-01-05T11:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 1,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}

@@ -13,13 +13,15 @@
 - Fase 1, etapa 1F: formato dos cenários e executor (`src/traceverdict/scenario.py`), cinco
   cenários em `cases/` e `tests/test_scenarios.py`. 39 testes no total. Commit na branch
   `feat/scenarios`.
+- Fase 1, etapa 1G: os outros 15 cenários em `cases/`, completando os 20 da fase. O cliente que
+  reconcilia passa em todos; o ingênuo passa só nos 4 sem falha. 69 testes no total. Commit na
+  branch `feat/more-scenarios`.
 
 ## Em andamento
-- Etapas 1D, 1E e 1F: aguardando o Lucas testar.
+- Etapas 1D, 1E, 1F e 1G: aguardando o Lucas testar.
 - Sem PR por enquanto: os commits se acumulam localmente e só o Lucas faz push. Como a `main`
   ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
 
 ## Próximo passo
-- Etapa 1G: os outros 15 cenários em `cases/`, no mesmo formato. Um arquivo JSON novo já entra
-  nos testes sozinho. Mostrar o plano e esperar o ok antes de codar.
-- Depois: rastros JSON e `replay` offline.
+- Etapa 1H: rastros JSON e `replay` offline. Mostrar o plano e esperar o ok antes de codar.
+- Depois: CI no GitHub Actions e README com o diff de estado.

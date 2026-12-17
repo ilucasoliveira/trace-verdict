@@ -80,6 +80,16 @@
 - Por quê: desistir no meio também deixa estado gravado, e é esse estado que importa.
 - Alternativa descartada: capturar qualquer erro, o que esconderia defeitos do próprio código.
 
+## Cada cenário novo muda uma condição do caso de referência
+- O que: os 15 cenários da etapa 1G variam dono, título, data, histórico, fuso, texto com acento
+  ou quantidade de confirmações perdidas. Três deles não têm falha e o ingênuo também passa.
+- Por quê: quando um cenário falha, a condição que mudou aponta a causa. Os casos sem falha
+  mostram que o verificador não acusa à toa.
+- Alternativa descartada: gerar combinações automaticamente, com casos repetidos e difíceis de
+  explicar.
+- Limite: nenhum cenário viola `others_unchanged` nem `correct_owner`, porque os dois clientes não
+  cometem esses erros. Esses invariantes são cobertos só por `tests/test_contract.py`.
+
 ## Hypothesis adiado
 - Por quê: ainda não há teste que o use.
 - Alternativa descartada: instalar já na base.
