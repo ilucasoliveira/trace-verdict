@@ -54,10 +54,17 @@
 - Fase 3, etapa 3E: spans do OpenTelemetry (`src/traceverdict/telemetry.py`) e comando
   `traceverdict export` (`src/traceverdict/export.py`). 258 testes no total. Commit local na branch
   `feat/telemetry`.
+- Fase 3, etapa 3F: `v1` e `v2` rodados no Qwen3-1.7B (12 e 13 aprovados em 20; 6 corrigidos e 5
+  regredidos), rastros em `traces/live/`, README e versão 0.3.0. 298 testes no total. Commit local na
+  branch `feat/compare-prompts`.
 
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
-- Fase 3 em commits locais, com as etapas 3A a 3F aprovadas em 2026-12-17.
+- Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
+  push, mergear e publicar a tag `v0.3.0`.
+- Em aberto: o resultado da Fase 2 (1 de 20) não se repetiu com o mesmo pedido e o mesmo modelo. A
+  causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Etapa 3F: rodar `v1` e `v2` no Qwen, atualizar o README e a versão.
+- Fase 4 (v1.0.0): começar pelas 5 execuções por cenário, que a medição da Fase 3 mostrou serem
+  necessárias. Mostrar o plano e esperar o ok antes de codar.

@@ -327,3 +327,12 @@
 - Alternativa descartada: apagar os campos, o que destruiria a prova.
 - Limite: datas, ids e o nome do arquivo do cenário continuam iguais. Quem tiver a agenda original
   consegue ligar os horários às pessoas.
+
+## Diferença entre `v1` e `v2` publicada sem declarar vencedor
+- O que: 12 contra 13 aprovados em 20. Por par, o `v2` corrigiu 6 cenários e quebrou 5.
+- Por quê: a Fase 2 mediu 1 de 20 com o mesmo `v1`. Conferido: mesmo arquivo do modelo, pedidos iniciais
+  idênticos byte a byte, e o código da Fase 2 rodado de novo se comporta como o atual. Reiniciar o
+  servidor do modelo também não trouxe o resultado antigo. A causa não foi encontrada.
+- Conclusão: a variação entre sessões é maior que a diferença entre os pedidos. Com uma execução por
+  cenário não dá para dizer qual é melhor. As repetições são da Fase 4.
+- Alternativa descartada: publicar só a rodada nova, ou escolher a execução mais favorável.

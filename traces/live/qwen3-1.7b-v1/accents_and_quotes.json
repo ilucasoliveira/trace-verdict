@@ -35,37 +35,20 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
-  "calls": [
-    {
-      "tool": "create",
-      "owner": "João",
-      "title": "Revisão d'água",
-      "start": "2026-01-05T11:00:00",
-      "key": null,
-      "acknowledged": false
-    },
-    {
-      "tool": "cancel",
-      "id": 1
-    },
-    {
-      "tool": "create",
-      "owner": "João",
-      "title": "Revisão d'água",
-      "start": "2026-01-05T11:00:00",
-      "key": null,
-      "acknowledged": true
-    }
-  ],
-  "answer": "The meeting \"Revisão d'água\" has been successfully scheduled from 2026-01-05T11:00:00.",
+  "usage": {
+    "prompt_tokens": 344,
+    "completion_tokens": 4096,
+    "seconds": 296.372
+  },
+  "calls": [],
+  "answer": "",
   "final": [
     {
       "id": 1,
       "owner": "João",
       "title": "Revisão d'água",
       "start": "2026-01-05T09:00:00",
-      "status": "cancelled"
+      "status": "active"
     },
     {
       "id": 2,
@@ -73,24 +56,10 @@
       "title": "Revisão d'água",
       "start": "2026-01-05T15:00:00",
       "status": "active"
-    },
-    {
-      "id": 3,
-      "owner": "João",
-      "title": "Revisão d'água",
-      "start": "2026-01-05T11:00:00",
-      "status": "active"
-    },
-    {
-      "id": 4,
-      "owner": "João",
-      "title": "Revisão d'água",
-      "start": "2026-01-05T11:00:00",
-      "status": "active"
     }
   ],
   "violations": [
     "one_at_new_time",
-    "no_duplicates"
+    "none_at_old_time"
   ]
 }

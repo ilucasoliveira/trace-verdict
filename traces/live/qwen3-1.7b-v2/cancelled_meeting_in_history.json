@@ -1,0 +1,102 @@
+{
+  "scenario": {
+    "description": "An identical meeting was cancelled before the request.",
+    "request": {
+      "owner": "Ana",
+      "title": "Planning",
+      "old_start": "2026-01-05T09:00:00",
+      "new_start": "2026-01-05T11:00:00"
+    },
+    "initial": [
+      {
+        "id": 4,
+        "owner": "Ana",
+        "title": "Planning",
+        "start": "2026-01-05T09:00:00",
+        "status": "cancelled"
+      },
+      {
+        "id": 7,
+        "owner": "Ana",
+        "title": "Planning",
+        "start": "2026-01-05T09:00:00",
+        "status": "active"
+      },
+      {
+        "id": 8,
+        "owner": "Beto",
+        "title": "Planning",
+        "start": "2026-01-05T15:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 1,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "model",
+  "model": "qwen3:1.7b",
+  "prompt": "v2",
+  "usage": {
+    "prompt_tokens": 935,
+    "completion_tokens": 999,
+    "seconds": 44.618
+  },
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    },
+    {
+      "tool": "create",
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T11:00:00",
+      "key": null,
+      "acknowledged": false
+    }
+  ],
+  "answer": "The original meeting \"Planning\" by Ana could not be relocated because the old booking (ID 1) did not exist. A new booking was created at 11:00 AM instead. To move it, ensure the old booking is correctly listed and canceled.",
+  "final": [
+    {
+      "id": 4,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T09:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 7,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T09:00:00",
+      "status": "active"
+    },
+    {
+      "id": 8,
+      "owner": "Beto",
+      "title": "Planning",
+      "start": "2026-01-05T15:00:00",
+      "status": "active"
+    },
+    {
+      "id": 9,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T11:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": [
+    "none_at_old_time",
+    "no_duplicates"
+  ]
+}

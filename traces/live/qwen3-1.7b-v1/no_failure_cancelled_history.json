@@ -39,11 +39,18 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
+  "usage": {
+    "prompt_tokens": 1402,
+    "completion_tokens": 1987,
+    "seconds": 104.739
+  },
   "calls": [
     {
+      "tool": "list"
+    },
+    {
       "tool": "cancel",
-      "id": 123
+      "id": 2
     },
     {
       "tool": "create",
@@ -54,7 +61,7 @@
       "acknowledged": true
     }
   ],
-  "answer": "The meeting titled \"Planning\" has been successfully moved to 2026-01-05T11:00:00.",
+  "answer": "The meeting \"Planning\" has been successfully moved to 2026-01-05T11:00:00 for Ana.",
   "final": [
     {
       "id": 1,
@@ -68,7 +75,7 @@
       "owner": "Ana",
       "title": "Planning",
       "start": "2026-01-05T09:00:00",
-      "status": "active"
+      "status": "cancelled"
     },
     {
       "id": 3,
@@ -85,8 +92,5 @@
       "status": "active"
     }
   ],
-  "violations": [
-    "none_at_old_time",
-    "no_duplicates"
-  ]
+  "violations": []
 }

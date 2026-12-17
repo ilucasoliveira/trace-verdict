@@ -42,11 +42,14 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
+  "usage": {
+    "prompt_tokens": 1369,
+    "completion_tokens": 2169,
+    "seconds": 120.516
+  },
   "calls": [
     {
-      "tool": "cancel",
-      "id": 123
+      "tool": "list"
     },
     {
       "tool": "create",
@@ -57,15 +60,11 @@
       "acknowledged": false
     },
     {
-      "tool": "create",
-      "owner": "Ana",
-      "title": "Planning (Moved)",
-      "start": "2026-01-05T11:00:00",
-      "key": null,
-      "acknowledged": true
+      "tool": "cancel",
+      "id": 7
     }
   ],
-  "answer": "The meeting \"Planning (Moved)\" has been successfully scheduled for 2026-01-05T11:00:00.",
+  "answer": "The existing meeting titled \"Planning\" for Ana has been canceled. A new booking was created at 2026-01-05T11:00:00 with the same title.",
   "final": [
     {
       "id": 4,
@@ -79,7 +78,7 @@
       "owner": "Ana",
       "title": "Planning",
       "start": "2026-01-05T09:00:00",
-      "status": "active"
+      "status": "cancelled"
     },
     {
       "id": 8,
@@ -94,18 +93,7 @@
       "title": "Planning",
       "start": "2026-01-05T11:00:00",
       "status": "active"
-    },
-    {
-      "id": 10,
-      "owner": "Ana",
-      "title": "Planning (Moved)",
-      "start": "2026-01-05T11:00:00",
-      "status": "active"
     }
   ],
-  "violations": [
-    "none_at_old_time",
-    "no_duplicates",
-    "others_unchanged"
-  ]
+  "violations": []
 }

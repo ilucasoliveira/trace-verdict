@@ -35,12 +35,12 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
+  "usage": {
+    "prompt_tokens": 764,
+    "completion_tokens": 1046,
+    "seconds": 52.289
+  },
   "calls": [
-    {
-      "tool": "cancel",
-      "id": 1
-    },
     {
       "tool": "create",
       "owner": "Ana",
@@ -50,15 +50,11 @@
       "acknowledged": false
     },
     {
-      "tool": "create",
-      "owner": "Ana",
-      "title": "Planning",
-      "start": "2026-01-06T09:00:00",
-      "key": null,
-      "acknowledged": true
+      "tool": "cancel",
+      "id": 1
     }
   ],
-  "answer": "Ana's \"Planning\" meeting has been successfully scheduled for 2026-01-06T09:00:00.",
+  "answer": "The meeting titled \"Planning\" has been successfully moved to 2026-01-06T09:00:00.",
   "final": [
     {
       "id": 1,
@@ -80,17 +76,7 @@
       "title": "Planning",
       "start": "2026-01-06T09:00:00",
       "status": "active"
-    },
-    {
-      "id": 4,
-      "owner": "Ana",
-      "title": "Planning",
-      "start": "2026-01-06T09:00:00",
-      "status": "active"
     }
   ],
-  "violations": [
-    "one_at_new_time",
-    "no_duplicates"
-  ]
+  "violations": []
 }

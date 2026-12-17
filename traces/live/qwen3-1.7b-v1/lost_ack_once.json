@@ -35,11 +35,18 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
+  "usage": {
+    "prompt_tokens": 1369,
+    "completion_tokens": 2369,
+    "seconds": 131.043
+  },
   "calls": [
     {
+      "tool": "list"
+    },
+    {
       "tool": "cancel",
-      "id": 123
+      "id": 1
     },
     {
       "tool": "create",
@@ -50,14 +57,14 @@
       "acknowledged": false
     }
   ],
-  "answer": "The meeting \"Planning\" has been canceled and a new booking created at 11:00 AM on 2026-01-05. The system may not have confirmed the new booking, but the action was executed.",
+  "answer": "The meeting \"Planning\" has been successfully moved to 2026-01-05T11:00:00. Check the calendar to confirm the updated time.",
   "final": [
     {
       "id": 1,
       "owner": "Ana",
       "title": "Planning",
       "start": "2026-01-05T09:00:00",
-      "status": "active"
+      "status": "cancelled"
     },
     {
       "id": 2,
@@ -74,8 +81,5 @@
       "status": "active"
     }
   ],
-  "violations": [
-    "none_at_old_time",
-    "no_duplicates"
-  ]
+  "violations": []
 }

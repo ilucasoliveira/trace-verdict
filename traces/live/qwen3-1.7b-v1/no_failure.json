@@ -32,7 +32,11 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
+  "usage": {
+    "prompt_tokens": 1402,
+    "completion_tokens": 1663,
+    "seconds": 85.068
+  },
   "calls": [
     {
       "tool": "list"

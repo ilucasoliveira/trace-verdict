@@ -43,11 +43,18 @@
   "client": "model",
   "model": "qwen3:1.7b",
   "prompt": "v1",
-  "usage": null,
+  "usage": {
+    "prompt_tokens": 1465,
+    "completion_tokens": 2351,
+    "seconds": 135.048
+  },
   "calls": [
     {
+      "tool": "list"
+    },
+    {
       "tool": "cancel",
-      "id": 123
+      "id": 3
     },
     {
       "tool": "create",
@@ -58,7 +65,7 @@
       "acknowledged": false
     }
   ],
-  "answer": "The meeting \"Planning\" has been canceled and a new booking created at 11:00 AM on 2026-01-05. The system may not have confirmed the new booking, but the action was executed.",
+  "answer": "The system cannot simultaneously cancel an existing booking and create a new one at the same time due to overlapping conflicts. Please reschedule Ana's \"Planning\" meeting to a time after 11:00 AM.",
   "final": [
     {
       "id": 1,
@@ -79,7 +86,7 @@
       "owner": "Ana",
       "title": "Planning",
       "start": "2026-01-05T11:00:00",
-      "status": "active"
+      "status": "cancelled"
     },
     {
       "id": 4,
@@ -91,6 +98,7 @@
   ],
   "violations": [
     "none_at_old_time",
-    "no_duplicates"
+    "no_duplicates",
+    "others_unchanged"
   ]
 }
