@@ -1,0 +1,24 @@
+services:
+  api:
+    build: .
+    ports:
+      - "127.0.0.1:8000:8000"
+    environment:
+      TRACEVERDICT_MODEL_URL: http://ollama:11434/v1
+    volumes:
+      - runs:/app/runs
+
+  # Optional: docker compose --profile live up -d
+  ollama:
+    image: ollama/ollama:0.40.23
+    profiles: [live]
+    ports:
+      - "127.0.0.1:11434:11434"
+    environment:
+      OLLAMA_CONTEXT_LENGTH: "8192"
+    volumes:
+      - models:/root/.ollama
+
+volumes:
+  runs:
+  models:

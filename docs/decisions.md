@@ -193,3 +193,17 @@
   precisa de rede e pode mudar de resposta, então não entra nessa conferência.
 - Alternativa descartada: misturar tudo em `traces/`.
 - Limite: rodar outro modelo sobrescreve o rastro do anterior. Comparar versões é da Fase 3.
+
+## Ollama é um serviço opcional do Compose
+- O que: `docker compose up` sobe só a API. `--profile live` acrescenta o servidor do modelo.
+- Por quê: os clientes de regras funcionam sem baixar gigabytes, e nada é instalado no Windows.
+- Alternativa descartada: subir os dois sempre, ou colocar o modelo dentro da imagem da API.
+
+## Portas abertas só em `127.0.0.1`
+- Por quê: a API e o Ollama não têm autenticação, então não podem ficar visíveis na rede.
+- Alternativa descartada: `8000:8000`, que o Docker publica em todas as interfaces.
+
+## Imagem roda com usuário comum e grava em volume
+- O que: a API usa o usuário `app`, e `runs/` é um volume.
+- Por quê: um defeito na API não ganha permissão de root, e recriar o container não apaga execuções.
+- Alternativa descartada: rodar como root e gravar dentro do container.

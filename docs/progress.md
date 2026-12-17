@@ -33,10 +33,13 @@
 - Fase 2, etapa 2C: classificação das execuções (`src/traceverdict/report.py`), comando
   `traceverdict live` e `tests/test_live.py`. 145 testes no total. Commit local na branch
   `feat/live-report`.
+- Fase 2, etapa 2D: `Dockerfile` e `docker-compose.yml`, com o Ollama no perfil opcional `live`.
+  Conferido na máquina: a execução sobrevive à recriação do container. Commit local na branch
+  `feat/docker`.
 
 ## Em andamento
 - Fase 2 (v0.2.0). Plano aprovado em 2026-12-17: 2A API, 2B agente com modelo, 2C relatório que
   separa os tipos de falha, 2D Docker, 2E execução real com Qwen3-1.7B e README.
 
 ## Próximo passo
-- Etapa 2D: `Dockerfile` e `docker-compose.yml`.
+- Etapa 2E: rodar o Qwen3-1.7B nos 20 cenários, gravar `traces/live/` e atualizar o README.
