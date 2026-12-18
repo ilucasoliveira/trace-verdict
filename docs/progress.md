@@ -166,14 +166,14 @@
   - `docs/second-audit-done`: fecha a segunda auditoria. Contém todas as anteriores.
 
 ## Em andamento
-- Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
-  `v1.1.0` publicadas.
+- Fases 1 a 4, o adaptador MCP e as correções das duas auditorias na `main`, com as tags `v0.1.0`,
+  `v0.2.0`, `v0.3.0`, `v1.0.0`, `v1.1.0` e `v1.1.1` publicadas. O release v1.1.1 saiu em 2026-12-18, com o
+  CI verde na `main`.
 - Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- O Lucas revisa, faz o push de `docs/second-audit-done`, junta na `main` e publica a tag `v1.1.1`. A branch
-  contém a versão 1.1.1 e todos os commits das duas auditorias, desde o item A2.
+- Nenhuma etapa planejada. Os limites conhecidos estão no README e nos dois relatórios de auditoria.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
