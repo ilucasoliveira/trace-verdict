@@ -357,6 +357,20 @@ def test_null_character_from_the_model_is_saved(model_server, one_case):
     assert trace.calls[0].title == "\0"
 
 
+def test_server_error_with_raw_bytes_does_not_stop_the_batch(
+    model_server, one_case, capsys
+):
+    """PostgreSQL text cannot hold a null character, and a terminal obeys an escape."""
+    model_server.replies[:] = [(None, b"\x15\x03\x00\x1b[2J\n")]
+    assert main(["batch", "first", "v1", "naive"]) == 1
+    with connect() as db:
+        assert pending(db, "first") == 0
+        assert without_verdict(db, "first", "scripted-v1") == 1
+    output = capsys.readouterr().out
+    assert "lost_ack_once #1: error (" in output
+    assert "\x1b" not in output
+
+
 def test_missing_database_is_a_readable_error(monkeypatch, capsys):
     monkeypatch.setenv("TRACEVERDICT_DATABASE_URL", "postgresql://u:hush@127.0.0.1:1/d")
     with pytest.raises(SystemExit) as error:

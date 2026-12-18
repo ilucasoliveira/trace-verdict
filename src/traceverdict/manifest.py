@@ -9,6 +9,7 @@ from psycopg.rows import dict_row
 
 from traceverdict.agents.model import ModelUnavailable, model_name
 from traceverdict.replay import Trace, VersionTaken, record, version_name
+from traceverdict.report import printable
 from traceverdict.scenario import CONTROLS, Scenario
 
 # JSON and not JSONB: a model may write a null character, which JSONB rejects.
@@ -182,7 +183,8 @@ def run_next(db: psycopg.Connection, batch: str) -> str | None:
                     scenario, row["client"], database, row["prompt"], row["model"]
                 ).model_dump_json()
             except ModelUnavailable as failure:
-                status, error = "error", str(failure)
+                # The server wrote part of it, and TEXT rejects a null character.
+                status, error = "error", printable(str(failure))
         db.execute(
             "UPDATE runs SET status = %s, trace = %s, error = %s "
             "WHERE batch = %s AND version = %s AND scenario_id = %s AND attempt = %s",
