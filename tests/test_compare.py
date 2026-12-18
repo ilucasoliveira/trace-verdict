@@ -114,3 +114,22 @@ def test_steady_sides_are_grouped_as_with_one_run():
     assert compare(
         runs("lost_ack_once", False), runs("lost_ack_once", False)
     ).both_failed
+
+
+def test_passing_always_after_only_sometimes_is_not_a_fix():
+    result = compare(
+        runs("lost_ack_once", True, False), runs("lost_ack_once", True, True)
+    )
+    assert result.fixed == []
+    assert result.unstable == ["lost_ack_once 1/2 -> 2/2"]
+
+
+@pytest.mark.parametrize("edited", ["base", "candidate"])
+def test_scenario_edited_in_a_later_attempt_cannot_be_paired(edited):
+    sides = {
+        "base": runs("lost_ack_once", True, True),
+        "candidate": runs("lost_ack_once", True, True),
+    }
+    sides[edited]["lost_ack_once"][1].scenario.lost_create_acks = 0
+    with pytest.raises(ValueError, match="lost_ack_once: the versions ran different"):
+        compare(**sides)

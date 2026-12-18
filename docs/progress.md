@@ -120,6 +120,12 @@
   nothing". Três casos novos em `tests/test_reduce.py`. 519 testes no total. Commit local na branch
   `fix/reduce-keeps-reason`, criada a partir de `fix/version-name-collision`.
 
+- Auditoria, item M5: oito testes novos, com nove casos, em `tests/test_manifest.py`, `tests/test_compare.py`,
+  `tests/test_benchmark.py` e `tests/test_agents.py`. Pegam 13 alterações propositais que antes passavam
+  em todos os testes. O código não mudou. 528 testes no total. Commit local na branch `test/central-rules`,
+  criada a partir de `fix/reduce-keeps-reason`.
+  - Ficaram sem teste as "outras 10" da auditoria, de efeito menor, menos o nome do modelo enviado.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -127,11 +133,10 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria, item M5: regras centrais sem teste que perceba a quebra. Falta o plano e o "ok" do Lucas.
-  - Ler primeiro: a seção M5 de `docs/audit.md` (arquivo local, fora do git).
-  - Criar a branch nova a partir de `fix/reduce-keeps-reason`, que já contém os itens A2, A1 e M1 a M4.
-  - Ordem sugerida na auditoria: dois lotes no mesmo banco, `v2` num lote, tentativas com resultados
-    diferentes; depois `benchmark` e `compare`. Cada teste novo precisa falhar com a alteração da tabela.
+- Auditoria, item M6: um pacote `.zip` pequeno pode travar o `replay` por horas ou derrubá-lo. Falta o plano
+  e o "ok" do Lucas.
+  - Ler primeiro: a seção M6 de `docs/audit.md` (arquivo local, fora do git).
+  - Criar a branch nova a partir de `test/central-rules`, que já contém os itens A2, A1 e M1 a M5.
   - Os números de linha da auditoria são do commit `f89d80f` e podem ter mudado.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga

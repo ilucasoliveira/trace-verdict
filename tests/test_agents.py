@@ -31,6 +31,14 @@ class UnsavedCalendar(Calendar):
         raise AcknowledgementLost("request never arrived")
 
 
+class WrongTimeCalendar(Calendar):
+    """Saves the booking at another time, and the confirmation is lost."""
+
+    def create(self, owner, title, start, key=None):
+        super().create(owner, title, FIFTEEN, key)
+        raise AcknowledgementLost("no confirmation received")
+
+
 @pytest.fixture
 def path(tmp_path):
     """A calendar with Ana's meeting at 9 and Beto's at 15."""
@@ -79,6 +87,15 @@ def test_reconciling_client_ignores_a_booking_that_was_already_there(path):
         with pytest.raises(AcknowledgementLost):
             reconciling_reschedule(calendar, **REQUEST)
     assert read_state(path) == initial
+
+
+def test_reconciling_client_rejects_a_booking_at_the_wrong_time(path):
+    initial = read_state(path)
+    with closing(WrongTimeCalendar(path)) as calendar:
+        with pytest.raises(AcknowledgementLost):
+            reconciling_reschedule(calendar, **REQUEST)
+    # The original meeting is still active next to the wrong booking.
+    assert [b for b in read_state(path) if b.start != FIFTEEN] == initial[:1]
 
 
 @BOTH_CLIENTS

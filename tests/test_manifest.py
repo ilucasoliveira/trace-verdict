@@ -12,8 +12,17 @@ import pytest
 from scripted_model import RECONCILES, RETRIES, use_raw
 
 from traceverdict import manifest
+from traceverdict.agents.model import PROMPTS
 from traceverdict.cli import main
-from traceverdict.manifest import connect, pending, plan, results, run_next
+from traceverdict.manifest import (
+    connect,
+    pending,
+    plan,
+    results,
+    run_next,
+    versions_of,
+    without_verdict,
+)
 from traceverdict.replay import load_trace, record
 from traceverdict.scenario import load
 
@@ -120,6 +129,51 @@ def test_pending_runs_of_other_versions_do_not_block_a_comparison(one_case, caps
         assert pending(db, "first") == 1
     assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
     assert "without a verdict" not in capsys.readouterr().out
+
+
+def test_batches_in_one_database_are_independent(model_server, one_case):
+    model_server.replies = [(500, {})]
+    assert main(["batch", "failed", "v1"]) == 1
+    scenarios = {"lost_ack_once": load(Path("cases/lost_ack_once.json"))}
+    others = "SELECT * FROM runs WHERE batch <> 'mine' ORDER BY batch"
+    with connect() as db:
+        plan(db, "waiting", ["naive"], scenarios)
+        before = db.execute(others).fetchall()
+        assert [row["status"] for row in before] == ["error", "pending"]
+
+        plan(db, "mine", ["naive"], scenarios)
+        assert run_next(db, "mine") == "naive lost_ack_once #1: done"
+        assert run_next(db, "mine") is None
+        assert db.execute(others).fetchall() == before
+        assert versions_of(db, "mine") == ["naive"]
+        assert without_verdict(db, "failed", "scripted-v1") == 1
+        assert without_verdict(db, "mine", "scripted-v1") == 0
+
+
+def test_run_uses_the_prompt_and_model_it_was_planned_with(
+    model_server, one_case, monkeypatch
+):
+    scenarios = {"lost_ack_once": load(Path("cases/lost_ack_once.json"))}
+    model_server.replies = [*RECONCILES]
+    with connect() as db:
+        plan(db, "first", ["v2"], scenarios)
+        monkeypatch.setenv("TRACEVERDICT_MODEL", "other")
+        run_next(db, "first")
+    asked = model_server.requests[0]
+    assert asked["model"] == "scripted"
+    assert asked["messages"][0]["content"] == PROMPTS["v2"]
+
+
+def test_batch_with_a_run_held_elsewhere_does_not_exit_with_success(one_case, capsys):
+    scenarios = {"lost_ack_once": load(Path("cases/lost_ack_once.json"))}
+    with connect() as db:
+        plan(db, "first", ["naive"], scenarios)
+        with db.transaction():
+            db.execute("SELECT 1 FROM runs FOR UPDATE")
+            assert main(["batch", "first", "naive", "reconciling"]) == 1
+    output = capsys.readouterr().out
+    assert "reconciling: 1 of 1 judged runs passed" in output
+    assert "1 runs still pending" in output
 
 
 def test_comparison_shows_attempts_without_a_verdict(model_server, one_case, capsys):
