@@ -100,6 +100,21 @@ def test_repeated_batch_is_compared_on_every_attempt(capsys):
     assert "unstable: 0\n" in output
 
 
+def test_comparison_shows_different_numbers_of_attempts(one_case, capsys):
+    """Passing once out of once is weaker than passing every time out of three."""
+    main(["batch", "first", "naive", "--repeat", "3"])
+    main(["batch", "first", "reconciling"])
+    capsys.readouterr()
+    assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
+    output = capsys.readouterr().out
+    assert "  different number of attempts: 1 (lost_ack_once 3 -> 1)\n" in output
+
+    main(["batch", "first", "reconciling", "--repeat", "3"])
+    capsys.readouterr()
+    assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
+    assert "different number" not in capsys.readouterr().out
+
+
 def test_unfinished_batch_is_not_compared(workspace, capsys):
     # The first scenario passes on both sides; the regression is in the second.
     scenarios = {

@@ -168,6 +168,14 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         except ValueError as error:
             parser.error(str(error))
         print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
+        uneven = [
+            f"{id} {len(base[id])} -> {len(candidate[id])}"
+            for id in sorted(base.keys() & candidate.keys())
+            if len(base[id]) != len(candidate[id])
+        ]
+        if uneven:  # Always passing means less on the side with fewer attempts.
+            names = ", ".join(uneven)
+            print(f"  different number of attempts: {len(uneven)} ({names})")
         for name, count in unjudged.items():
             if count:
                 print(f"  {name} runs without a verdict: {count}")
