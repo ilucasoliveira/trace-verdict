@@ -507,3 +507,11 @@
 - A mensagem sobre a URL do banco não repete a original do psycopg, que pode trazer um pedaço da senha.
 - Todo erro da CLI passa por `printable`, porque pode citar um arquivo de outra pessoa.
 - Alternativa descartada: tratar qualquer `ValidationError` na `main`. Esconderia um defeito do próprio código.
+
+## Uma trava só para preparar a tabela e planejar o lote
+- O que: criar a tabela, migrar e planejar começam com `pg_advisory_xact_lock`. Um processo por vez.
+- Por quê: `CREATE TABLE IF NOT EXISTS` não protege contra dois processos no mesmo instante, e dois planos
+  do mesmo lote em ordem oposta esperavam um pelo outro até o PostgreSQL cancelar um deles.
+- A trava some com a transação, mesmo se o processo morrer. As execuções não passam por ela: continuam com
+  a trava por linha, então os workers seguem em paralelo.
+- Alternativa descartada: tentar de novo depois do erro. São três erros diferentes para reconhecer.

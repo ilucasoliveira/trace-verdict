@@ -45,6 +45,11 @@ WHERE table_schema = current_schema()
 """
 
 
+# Only one process at a time creates the table, migrates it or plans a batch. The
+# number is arbitrary, and PostgreSQL drops the lock when the transaction ends.
+LOCK = "SELECT pg_advisory_xact_lock(7283)"
+
+
 DEFAULT_URL = "postgresql://traceverdict:traceverdict@127.0.0.1:5434/traceverdict"
 
 
@@ -63,6 +68,7 @@ def connect() -> psycopg.Connection:
         ) from None
     # One transaction: a migration that stops halfway leaves the old table intact.
     with db.transaction():
+        db.execute(LOCK)
         db.execute(SCHEMA)
         if not db.execute(HAS_ATTEMPT).fetchone():
             db.execute(ADD_ATTEMPT)
@@ -87,6 +93,7 @@ def plan(
     """
     added = set()
     with db.transaction():
+        db.execute(LOCK)
         db.execute(
             "UPDATE runs SET status = 'pending', error = NULL "
             "WHERE batch = %s AND status = 'error'",

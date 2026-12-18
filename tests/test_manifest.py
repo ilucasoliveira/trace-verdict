@@ -3,6 +3,8 @@ import shutil
 import subprocess
 import sys
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 from threading import Barrier
 from time import monotonic, sleep
@@ -235,6 +237,46 @@ def test_batch_from_before_repeats_gets_more_attempts(one_case):
     assert main(["batch", "old", "naive", "--repeat", "2"]) == 0
     with connect() as db:
         assert [len(t) for t in results(db, "old", "naive").values()] == [2]
+
+
+def at_once(*tasks):
+    """Start every task at the same moment and return what each one returned."""
+    ready = Barrier(len(tasks), timeout=20)
+
+    def start(task):
+        ready.wait()
+        return task()
+
+    with ThreadPoolExecutor(len(tasks)) as pool:
+        return list(pool.map(start, tasks))
+
+
+@pytest.mark.parametrize("schema", [None, OLD_SCHEMA], ids=["new", "migrated"])
+def test_processes_can_prepare_the_table_at_once(schema):
+    url = os.environ["TRACEVERDICT_DATABASE_URL"]
+    for _ in range(5):  # One round could be lucky.
+        if schema:
+            with psycopg.connect(url, autocommit=True) as old:
+                old.execute(schema)
+        for db in at_once(*[connect] * 4):
+            db.close()
+        with connect() as db:
+            assert db.execute("SELECT attempt FROM runs").fetchall() == []
+            db.execute("DROP TABLE runs")
+
+
+def test_processes_can_plan_the_same_batch_at_once():
+    cases = {path.stem: load(path) for path in Path("cases").glob("*.json")}
+    clients = ["naive", "reconciling"]
+    with connect() as first, connect() as second:
+        for number in range(5):
+            batch = f"batch-{number}"
+            # Opposite orders make each one wait for rows of the other.
+            at_once(
+                partial(plan, first, batch, clients, cases),
+                partial(plan, second, batch, clients[::-1], cases),
+            )
+            assert pending(first, batch) == 80
 
 
 def test_finished_run_is_not_repeated(model_server, one_case):
