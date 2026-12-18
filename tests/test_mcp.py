@@ -1,4 +1,5 @@
 import shutil
+import subprocess
 import sys
 from functools import partial
 from pathlib import Path
@@ -13,6 +14,7 @@ from traceverdict.replay import load_trace
 
 ROOT = Path(__file__).parent.parent
 SCENARIO = "lost_ack_once"
+COMMAND = "import sys; from traceverdict.cli import main; sys.exit(main())"
 NEW = {"owner": "Ana", "title": "Planning", "start": "2026-01-05T11:00:00"}
 
 
@@ -29,7 +31,7 @@ def connect(workspace, act):
     async def session():
         server = StdioServerParameters(
             command=sys.executable,
-            args=["-c", "from traceverdict.cli import main; main()", "mcp", SCENARIO],
+            args=["-c", COMMAND, "mcp", SCENARIO],
             cwd=workspace,
         )
         async with Client(server, read_timeout_seconds=60) as client:
@@ -106,6 +108,19 @@ def test_connection_without_a_call_keeps_the_previous_trace(workspace):
     before = path.read_bytes()
     connect(workspace, only_list_tools)
     assert path.read_bytes() == before
+
+
+def test_connection_without_a_call_is_not_a_success(workspace):
+    server = subprocess.run(
+        [sys.executable, "-c", COMMAND, "mcp", SCENARIO],
+        cwd=workspace,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert server.returncode == 1
+    assert "no tool was called, nothing saved" in server.stderr
 
 
 def test_unknown_scenario_is_refused(capsys):

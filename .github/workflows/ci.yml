@@ -5,6 +5,7 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 15  # A missing row lock makes the tests hang, not fail.
     services:
       postgres:
         image: postgres:17

@@ -87,6 +87,18 @@ def test_repeats_are_planned_once(one_case, capsys):
     assert "#4: done" in capsys.readouterr().out
 
 
+def test_every_scenario_runs_once_before_any_repeats(one_case, capsys):
+    """A batch stopped early must still have covered every scenario and version."""
+    main(["batch", "first", "naive", "reconciling", "--repeat", "2"])
+    lines = [line for line in capsys.readouterr().out.splitlines() if "#" in line]
+    assert lines == [
+        "naive lost_ack_once #1: done",
+        "reconciling lost_ack_once #1: done",
+        "naive lost_ack_once #2: done",
+        "reconciling lost_ack_once #2: done",
+    ]
+
+
 def test_one_attempt_is_reported_as_before(one_case, capsys):
     assert main(["batch", "first", "naive", "--repeat", "1"]) == 0
     assert "scenarios:" not in capsys.readouterr().out

@@ -2,7 +2,7 @@ import shutil
 from pathlib import Path
 
 import pytest
-from scripted_model import RECONCILES, RETRIES
+from scripted_model import DONE, RECONCILES, RETRIES
 
 from traceverdict.cli import main
 from traceverdict.compare import compare
@@ -49,6 +49,20 @@ def test_prompts_are_versions_kept_side_by_side(model_server, capsys):
     assert "fixed: 1 (lost_ack_once)" in output
     assert "scripted-v1 usage: 550 tokens and no passed run" in output
     assert "scripted-v2 usage: 550 tokens per passed run" in output
+
+
+def test_cost_counts_only_the_scenarios_of_both_versions(model_server, capsys):
+    for prompt in ["v1", "v2"]:
+        model_server.replies = [*RECONCILES]
+        main(["live", "lost_ack_once", "--prompt", prompt])
+    model_server.replies = [DONE]
+    main(["live", "lost_ack_twice", "--prompt", "v1"])
+
+    capsys.readouterr()
+    assert main(["compare", "scripted-v1", "scripted-v2"]) == 0
+    output = capsys.readouterr().out
+    assert "unpaired: 1 (lost_ack_twice)" in output
+    assert "scripted-v1 usage: 550 tokens per passed run" in output
 
 
 def test_run_without_a_verdict_is_left_unpaired(model_server, capsys):
