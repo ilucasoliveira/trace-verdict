@@ -276,7 +276,13 @@
   comando, `traceverdict batch <nome> <versões>`.
 - Por quê: é a mesma ideia de idempotência que o projeto cobra dos agentes. Repetir o pedido não
   duplica o trabalho.
-- O cenário é copiado para a linha. Editar `cases/` no meio não mistura dois testes no mesmo lote.
+- O cenário é copiado para a linha. Editar `cases/` no meio não mistura dois testes no mesmo lote: as
+  execuções já planejadas terminam com a cópia, e acrescentar execuções do cenário editado (mais
+  repetições ou outra versão) é recusado com código 2, sem gravar nada.
+- Alternativa descartada: usar a cópia antiga também nas execuções novas. A pessoa editou o cenário e
+  veria, sem aviso, o resultado do antigo.
+- Limite: qualquer mudança no conteúdo conta, até na descrição, como já acontece no `compare`. Dois
+  comandos `batch` ao mesmo tempo, com conteúdos diferentes, ainda podem escapar dessa checagem.
 - Alternativa descartada: comandos separados para criar e retomar, com um estado a mais para explicar.
 
 ## Rastro em coluna JSON, não JSONB

@@ -48,6 +48,10 @@ WHERE table_schema = current_schema()
 DEFAULT_URL = "postgresql://traceverdict:traceverdict@127.0.0.1:5434/traceverdict"
 
 
+class ScenarioChanged(Exception):
+    """The batch already holds a scenario with other contents."""
+
+
 def connect() -> psycopg.Connection:
     url = os.environ.get("TRACEVERDICT_DATABASE_URL", DEFAULT_URL)
     db = psycopg.connect(url, autocommit=True, row_factory=dict_row)
@@ -71,8 +75,10 @@ def plan(
     Each scenario runs `repeat` times per version. A larger repeat on an existing
     batch adds the missing attempts. Runs that ended without a verdict go back to
     pending, to be tried again. A version is a rule-based client or the name of a
-    prompt for the model.
+    prompt for the model. New runs of a scenario edited since are refused, and then
+    nothing changes: one batch never mixes two tests under the same name.
     """
+    added = set()
     with db.transaction():
         db.execute(
             "UPDATE runs SET status = 'pending', error = NULL "
@@ -86,7 +92,7 @@ def plan(
                 agent = ("model", model_name(), version)
             for id, scenario in scenarios.items():
                 for attempt in range(1, repeat + 1):
-                    db.execute(
+                    inserted = db.execute(
                         "INSERT INTO runs (batch, version, scenario_id, attempt, "
                         "client, model, prompt, scenario) "
                         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
@@ -100,6 +106,25 @@ def plan(
                             scenario.model_dump_json(),
                         ),
                     )
+                    if inserted.rowcount:
+                        added.add(id)
+        # Inside the transaction, so refusing also undoes the inserts above.
+        saved = db.execute(
+            "SELECT DISTINCT scenario_id, scenario::text AS scenario FROM runs "
+            "WHERE batch = %s AND scenario_id = ANY(%s)",
+            (batch, list(added)),
+        )
+        changed = {
+            row["scenario_id"]
+            for row in saved
+            if Scenario.model_validate_json(row["scenario"])
+            != scenarios[row["scenario_id"]]
+        }
+        if changed:
+            raise ScenarioChanged(
+                f"batch {batch} has other contents for {', '.join(sorted(changed))}; "
+                "undo the edit or use a new batch name"
+            )
 
 
 def run_next(db: psycopg.Connection, batch: str) -> str | None:

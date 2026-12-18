@@ -15,6 +15,7 @@ from traceverdict.benchmark import run_benchmark
 from traceverdict.compare import compare, describe
 from traceverdict.export import anonymize
 from traceverdict.manifest import (
+    ScenarioChanged,
     connect,
     pending,
     plan,
@@ -162,7 +163,12 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         scenarios = {path.stem: load(path) for path in CASES.glob("*.json")}
         if not scenarios:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_batch(args.name, args.version, scenarios, args.workers, args.repeat)
+        try:
+            return _run_batch(
+                args.name, args.version, scenarios, args.workers, args.repeat
+            )
+        except ScenarioChanged as error:
+            parser.error(str(error))
     if args.command == "export":
         try:
             runs = _version(args.version, args.batch)

@@ -191,16 +191,43 @@ def test_finished_run_is_not_repeated(model_server, one_case):
     assert len(model_server.requests) == asked
 
 
-def test_batch_keeps_the_scenario_it_was_planned_with(model_server, one_case):
-    model_server.replies = [(500, {})]
-    assert main(["batch", "first", "v1"]) == 1
+def edit_the_case():
     path = Path("cases/lost_ack_once.json")
     text = path.read_text(encoding="utf-8")
-    path.write_text(text.replace('"lost_create_acks": 1', '"lost_create_acks": 0'))
-    main(["batch", "first", "v1", "naive"])
+    edited = text.replace('"lost_create_acks": 1', '"lost_create_acks": 0')
+    assert edited != text
+    path.write_text(edited, encoding="utf-8")
+
+
+def test_batch_keeps_the_scenario_it_was_planned_with(model_server, one_case):
+    model_server.replies = [(500, {}), *RECONCILES]
+    assert main(["batch", "first", "v1"]) == 1
+    edit_the_case()
+    assert main(["batch", "first", "v1"]) == 0
     with connect() as db:
-        row = db.execute("SELECT scenario FROM runs WHERE version = 'scripted-v1'")
-        assert row.fetchone()["scenario"]["lost_create_acks"] == 1
+        [trace] = results(db, "first", "scripted-v1")["lost_ack_once"]
+    assert trace.scenario.lost_create_acks == 1
+
+
+@pytest.mark.parametrize(
+    "more", [["v1", "--repeat", "2"], ["v1", "naive"]], ids=["repeat", "version"]
+)
+def test_edited_scenario_is_not_added_to_a_batch(model_server, one_case, capsys, more):
+    model_server.replies = [(500, {})]
+    assert main(["batch", "first", "v1"]) == 1
+    asked = len(model_server.requests)
+    edit_the_case()
+    with pytest.raises(SystemExit) as error:
+        main(["batch", "first", *more])
+    assert error.value.code == 2
+    assert "batch first has other contents for lost_ack_once" in capsys.readouterr().err
+
+    # Nothing was written: no new run, and the failed one was not reset.
+    assert len(model_server.requests) == asked
+    with connect() as db:
+        rows = db.execute("SELECT version, attempt, status FROM runs").fetchall()
+    assert rows == [{"version": "scripted-v1", "attempt": 1, "status": "error"}]
+    assert main(["batch", "second", "naive"]) == 0
 
 
 def test_null_character_from_the_model_is_saved(model_server, one_case):
