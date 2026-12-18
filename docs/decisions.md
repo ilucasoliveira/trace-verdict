@@ -515,3 +515,9 @@
 - A trava some com a transação, mesmo se o processo morrer. As execuções não passam por ela: continuam com
   a trava por linha, então os workers seguem em paralelo.
 - Alternativa descartada: tentar de novo depois do erro. São três erros diferentes para reconhecer.
+
+## v1.1.1 publica as correções da auditoria
+- O que: a versão sobe só o último número e traz as correções dos itens de `docs/audit.md`.
+- Por quê: nenhum comando novo. O que mudou foi recusar entradas que antes davam resultado errado ou traceback.
+- Limite: quem dependia de uma dessas entradas passa a receber erro, como um campo desconhecido em `POST /runs`.
+- Alternativa descartada: v1.2.0, que sugeriria uma função nova.

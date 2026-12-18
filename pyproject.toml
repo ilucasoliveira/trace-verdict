@@ -1,6 +1,6 @@
 [project]
 name = "traceverdict"
-version = "1.1.0"
+version = "1.1.1"
 description = "Regression harness that checks persisted state after an agent uses tools."
 requires-python = ">=3.12"
 license = "MIT"

@@ -149,6 +149,9 @@
   - `fix/concurrent-setup` (B1): uma trava do PostgreSQL protege criar a tabela, migrar e planejar.
   - `docs/readme-facts` (B9): três frases do README corrigidas.
 
+- Versão 1.1.1 com as correções da auditoria, e o relatório dela em `docs/audit.md`. Commit local na branch
+  `chore/release-1.1.1`, criada a partir de `docs/readme-facts`.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -156,9 +159,8 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria: todos os itens terminaram. Falta o Lucas revisar, fazer o push e juntar na `main`. A branch
-  `docs/readme-facts` contém todos os commits, desde o item A2.
-- Depois disso, decidir se sai uma versão 1.1.1 com as correções.
+- O Lucas revisa, faz o push de `chore/release-1.1.1`, junta na `main` e publica a tag `v1.1.1`. A branch
+  contém todos os commits da auditoria, desde o item A2.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
