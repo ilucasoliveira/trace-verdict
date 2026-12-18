@@ -195,6 +195,18 @@
 - Desde a Fase 3 há uma pasta por versão (`traces/live/<modelo>-<prompt>/`), então uma não apaga a
   outra.
 
+## Dois modelos com o mesmo nome de versão são recusados
+- O que: os símbolos do nome do modelo viram `-`, então `org/qwen` e `org:qwen` são ambos `org-qwen-v1`. Se
+  a versão já é de outro modelo, `batch` e `live` param com código 2, sem gravar nada. O `batch` olha só o
+  próprio lote, e o `live` olha a pasta da versão.
+- Por quê: no lote, o segundo modelo nunca rodava e o relatório mostrava o resultado do primeiro. No `live`,
+  um sobrescrevia os rastros do outro.
+- Alternativa descartada: um nome único por modelo, com um código no fim. Mudaria o nome das pastas e dos
+  lotes que já existem por causa de um caso raro.
+- Limite: a checagem é por versão. `org/qwen` com `v1` e `org:qwen` com `v2` ainda cabem no mesmo lote, com
+  nomes que parecem do mesmo modelo. O modelo exato está em cada rastro.
+- Um rastro ilegível na pasta não diz de que modelo é, então não impede o `live` de gravar de novo.
+
 ## Ollama é um serviço opcional do Compose
 - O que: `docker compose up` sobe só a API. `--profile live` acrescenta o servidor do modelo.
 - Por quê: os clientes de regras funcionam sem baixar gigabytes, e nada é instalado no Windows.

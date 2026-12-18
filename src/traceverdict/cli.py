@@ -26,7 +26,14 @@ from traceverdict.manifest import (
 )
 from traceverdict.package import read_package, write_package
 from traceverdict.reduce import reduce
-from traceverdict.replay import Trace, load_trace, record, replay, version_name
+from traceverdict.replay import (
+    Trace,
+    VersionTaken,
+    load_trace,
+    record,
+    replay,
+    version_name,
+)
 from traceverdict.report import (
     Outcome,
     classify,
@@ -123,7 +130,10 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             cases = [case for case in cases if case.stem == args.scenario_id]
         if not cases:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_live(cases, args.prompt)
+        try:
+            return _run_live(cases, args.prompt)
+        except VersionTaken as error:
+            parser.error(str(error))
     if args.command == "mcp":
         cases = {path.stem: path for path in CASES.glob("*.json")}
         if args.scenario_id not in cases:
@@ -167,7 +177,7 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             return _run_batch(
                 args.name, args.version, scenarios, args.workers, args.repeat
             )
-        except ScenarioChanged as error:
+        except (ScenarioChanged, VersionTaken) as error:
             parser.error(str(error))
     if args.command == "export":
         try:
@@ -276,9 +286,24 @@ def _record_all() -> int:
     return 0 if count else 1
 
 
+def _check_owner(folder: Path, model: str) -> None:
+    """Refuse a folder of live traces that belongs to another model."""
+    for path in folder.glob("*.json"):
+        try:
+            owner = load_trace(path).model
+        except ValueError:
+            continue  # An unreadable trace names no model; live may write it again.
+        if owner != model:
+            raise VersionTaken(
+                f"{folder} has traces of model {owner}; "
+                f"move them before running {model}"
+            )
+
+
 def _run_live(cases: list[Path], prompt: str) -> int:
     version = version_name("model", model_name(), prompt)
     folder = LIVE_TRACES / version
+    _check_owner(folder, model_name())
     folder.mkdir(parents=True, exist_ok=True)
     outcomes, judged = [], []
     for case in cases:

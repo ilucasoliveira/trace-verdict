@@ -93,8 +93,15 @@ class RecordingCalendar(Calendar):
             super().cancel(id)
 
 
+class VersionTaken(Exception):
+    """Another model already has runs under this version name."""
+
+
 def version_name(client: Recorded, model: str | None, prompt: str | None) -> str:
-    """Name one version of an agent; it is also the folder of its live traces."""
+    """Name one version of an agent; it is also the folder of its live traces.
+
+    Two models may get the same name, so whoever saves runs checks for VersionTaken.
+    """
     if model is None:
         return client
     return re.sub(r"[^\w.]+", "-", f"{model}-{prompt}")

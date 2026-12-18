@@ -122,7 +122,9 @@ uv run traceverdict live --prompt v2     # the other version of the system promp
 ```
 
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
-`TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`.
+`TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`. Symbols in the
+model name become `-` in the version name. If another model already has that version name, `live` and
+`batch` stop with an error instead of mixing the two.
 
 ### An outside agent over MCP
 

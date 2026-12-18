@@ -8,7 +8,7 @@ import psycopg
 from psycopg.rows import dict_row
 
 from traceverdict.agents.model import ModelUnavailable, model_name
-from traceverdict.replay import Trace, record, version_name
+from traceverdict.replay import Trace, VersionTaken, record, version_name
 from traceverdict.scenario import CONTROLS, Scenario
 
 # JSON and not JSONB: a model may write a null character, which JSONB rejects.
@@ -76,7 +76,8 @@ def plan(
     batch adds the missing attempts. Runs that ended without a verdict go back to
     pending, to be tried again. A version is a rule-based client or the name of a
     prompt for the model. New runs of a scenario edited since are refused, and then
-    nothing changes: one batch never mixes two tests under the same name.
+    nothing changes: one batch never mixes two tests under the same name. The same goes
+    for a model whose version name another model already has in the batch.
     """
     added = set()
     with db.transaction():
@@ -90,6 +91,7 @@ def plan(
                 agent = (version, None, None)
             else:
                 agent = ("model", model_name(), version)
+            name = version_name(*agent)
             for id, scenario in scenarios.items():
                 for attempt in range(1, repeat + 1):
                     inserted = db.execute(
@@ -99,7 +101,7 @@ def plan(
                         "ON CONFLICT DO NOTHING",
                         (
                             batch,
-                            version_name(*agent),
+                            name,
                             id,
                             attempt,
                             *agent,
@@ -108,7 +110,18 @@ def plan(
                     )
                     if inserted.rowcount:
                         added.add(id)
-        # Inside the transaction, so refusing also undoes the inserts above.
+            # A rule-based client has no model, and NULL never matches here.
+            other = db.execute(
+                "SELECT model FROM runs "
+                "WHERE batch = %s AND version = %s AND model <> %s LIMIT 1",
+                (batch, name, agent[1]),
+            ).fetchone()
+            if other:
+                raise VersionTaken(
+                    f"batch {batch} already has {name} from model {other['model']}; "
+                    f"use a new batch name for {agent[1]}"
+                )
+        # Inside the transaction, so refusing here or above also undoes the inserts.
         saved = db.execute(
             "SELECT DISTINCT scenario_id, scenario::text AS scenario FROM runs "
             "WHERE batch = %s AND scenario_id = ANY(%s)",

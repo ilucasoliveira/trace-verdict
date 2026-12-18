@@ -5,6 +5,7 @@ import pytest
 from scripted_model import DONE, RECONCILES, RETRIES, use
 
 from traceverdict.cli import main
+from traceverdict.replay import load_trace
 
 ROOT = Path(__file__).parent.parent
 
@@ -78,6 +79,40 @@ def test_live_trace_is_replayed_with_the_controls(model_server, capsys):
     output = capsys.readouterr().out
     assert "naive: reproduced" in output
     assert "scripted-v1: reproduced" in output
+
+
+@pytest.mark.parametrize("scenario_id", ["lost_ack_once", "no_failure"])
+def test_traces_of_two_models_never_share_a_folder(
+    model_server, monkeypatch, capsys, workspace, scenario_id
+):
+    monkeypatch.setenv("TRACEVERDICT_MODEL", "org/qwen")
+    model_server.replies = [*RECONCILES, *RETRIES]
+    assert main(["live", "lost_ack_once"]) == 0
+    asked = len(model_server.requests)
+    [path] = (workspace / "traces" / "live" / "org-qwen-v1").iterdir()
+    saved = path.read_bytes()
+
+    monkeypatch.setenv("TRACEVERDICT_MODEL", "org:qwen")
+    with pytest.raises(SystemExit) as error:
+        main(["live", scenario_id])
+    assert error.value.code == 2
+    assert "org-qwen-v1 has traces of model org/qwen" in capsys.readouterr().err
+    assert len(model_server.requests) == asked
+    assert list(path.parent.iterdir()) == [path]
+    assert path.read_bytes() == saved
+
+
+def test_same_model_writes_its_traces_again(model_server, workspace):
+    folder = workspace / "traces" / "live" / "scripted-v1"
+    model_server.replies = [*RETRIES, *RECONCILES, *RECONCILES]
+    assert main(["live", "lost_ack_once"]) == 0
+    assert main(["live", "lost_ack_once"]) == 0
+    path = folder / "lost_ack_once.json"
+    assert load_trace(path).violations == []
+
+    path.write_text("{", encoding="utf-8")  # A run stopped while it was saving.
+    assert main(["live", "lost_ack_once"]) == 0
+    assert load_trace(path).violations == []
 
 
 def test_unknown_scenario_is_rejected(capsys):

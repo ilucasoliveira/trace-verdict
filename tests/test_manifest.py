@@ -230,6 +230,28 @@ def test_edited_scenario_is_not_added_to_a_batch(model_server, one_case, capsys,
     assert main(["batch", "second", "naive"]) == 0
 
 
+@pytest.mark.parametrize("more", [[], ["--repeat", "2"]], ids=["same", "repeat"])
+def test_other_model_with_the_same_version_name_is_refused(
+    model_server, one_case, monkeypatch, capsys, more
+):
+    monkeypatch.setenv("TRACEVERDICT_MODEL", "org/qwen")
+    model_server.replies = [(500, {}), *RECONCILES]
+    assert main(["batch", "first", "v1"]) == 1
+    monkeypatch.setenv("TRACEVERDICT_MODEL", "org:qwen")
+    with pytest.raises(SystemExit) as error:
+        main(["batch", "first", "v1", *more])
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "batch first already has org-qwen-v1 from model org/qwen" in message
+
+    # Nothing was written: no new run, and the failed one was not reset.
+    assert len(model_server.requests) == 1
+    with connect() as db:
+        rows = db.execute("SELECT model, attempt, status FROM runs").fetchall()
+    assert rows == [{"model": "org/qwen", "attempt": 1, "status": "error"}]
+    assert main(["batch", "second", "v1"]) == 0
+
+
 def test_null_character_from_the_model_is_saved(model_server, one_case):
     create = '{"owner": "Ana", "title": "\\u0000", "start": "2026-01-05T11:00:00"}'
     model_server.replies = [use_raw("create", create), *RECONCILES]
