@@ -9,7 +9,7 @@ from pydantic import BaseModel
 from traceverdict.agents.defects import DEFECTS
 from traceverdict.agents.rules import reconciling_reschedule
 from traceverdict.contract import Invariant
-from traceverdict.scenario import CASES, load, read_json
+from traceverdict.scenario import CASES, InvalidFile, load, read_json
 from traceverdict.simulator import AcknowledgementLost, Calendar
 from traceverdict.verifier import verify
 
@@ -46,6 +46,12 @@ def run_benchmark() -> tuple[str, bool]:
     """Return the report and whether every pair behaved as written."""
     regressions = load_pairs(BENCHMARK / "regressions.json")
     controls = load_pairs(BENCHMARK / "controls.json")
+    # A regression without violations would pass as a control and never be missed.
+    if not all(p.expected for p in regressions) or any(p.expected for p in controls):
+        raise InvalidFile(
+            f"{BENCHMARK}: every regression needs expected violations, "
+            "and a control has none"
+        )
     detected = alarms = unstable = 0
     problems = []
     for pair in [*regressions, *controls]:

@@ -63,6 +63,19 @@ def test_cli_reports_a_miss_and_a_false_alarm(use_pairs, capsys):
     assert "false alarm: lost_ack_once naive" in output
 
 
+@pytest.mark.parametrize(
+    ("regression", "control"),
+    [([], []), (["no_duplicates"], ["no_duplicates"])],
+    ids=["regression without violations", "control with violations"],
+)
+def test_pair_in_the_wrong_file_is_refused(use_pairs, capsys, regression, control):
+    use_pairs(("naive", regression), ("reconciling", control))
+    with pytest.raises(SystemExit) as error:
+        main(["benchmark"])
+    assert error.value.code == 2
+    assert "every regression needs expected violations" in capsys.readouterr().err
+
+
 def test_failure_for_another_reason_is_a_miss(use_pairs, capsys):
     use_pairs(("naive", ["none_at_old_time"]), ("reconciling", []))
     assert main(["benchmark"]) == 1
