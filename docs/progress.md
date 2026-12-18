@@ -165,15 +165,21 @@
   - `test/minor-rules` (N8): testes para 8 das 9 regras, e limite de 15 minutos no CI.
   - `docs/second-audit-done`: fecha a segunda auditoria. Contém todas as anteriores.
 
+- Depois da v1.1.1, um commit local por branch:
+  - `test/verifier-read-only`: teste de que o verificador não consegue gravar no banco. Fecha o N8, com as 9
+    regras testadas. 579 testes no total.
+  - `docs/prompt-cache-cause`, criada a partir da anterior: a causa do `cancel 123` do `v1` é o cache de pedidos
+    do servidor do modelo, reproduzida de propósito. README e `docs/decisions.md` atualizados.
+
 ## Em andamento
 - Fases 1 a 4, o adaptador MCP e as correções das duas auditorias na `main`, com as tags `v0.1.0`,
   `v0.2.0`, `v0.3.0`, `v1.0.0`, `v1.1.0` e `v1.1.1` publicadas. O release v1.1.1 saiu em 2026-12-18, com o
   CI verde na `main`.
-- Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
-  `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
+- As duas branches acima esperam push e PR do Lucas.
 
 ## Próximo passo
-- Nenhuma etapa planejada. Os limites conhecidos estão no README e nos dois relatórios de auditoria.
+- Preparação para entrevista, uma parte por vez, começando pelo contrato (perguntas já feitas, sem resposta).
+- Nenhuma etapa de código planejada. Os limites conhecidos estão no README e nos dois relatórios de auditoria.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
