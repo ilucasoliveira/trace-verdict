@@ -34,6 +34,14 @@ def test_scenario_needs_exactly_one_original(data, tmp_path, count):
         load(path)
 
 
+def test_scenario_that_no_agent_could_pass_is_rejected(data, tmp_path):
+    data["request"]["new_start"] = data["request"]["old_start"]
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(InvalidFile, match="the new time is the old time"):
+        load(path)
+
+
 @pytest.mark.parametrize(
     ("id", "message"),
     [(1, "same id"), (2**63, "64 bits"), (-(2**63) - 1, "64 bits")],

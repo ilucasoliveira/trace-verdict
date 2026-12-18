@@ -48,6 +48,12 @@ class Scenario(BaseModel):
         return self
 
     @model_validator(mode="after")
+    def _moves_to_another_time(self) -> Self:
+        if self.request.old_start == self.request.new_start:
+            raise ValueError("the new time is the old time, so no agent could pass")
+        return self
+
+    @model_validator(mode="after")
     def _has_ids_the_calendar_can_save(self) -> Self:
         ids = {b.id for b in self.initial}
         if len(ids) != len(self.initial):
