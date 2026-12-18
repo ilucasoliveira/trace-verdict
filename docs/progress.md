@@ -75,13 +75,16 @@
   que tira chamadas do rastro até sobrar só o necessário para quebrar as mesmas invariantes.
   `tests/test_reduce.py`. 347 testes no total. Commit local na branch `feat/reduce-calls`.
 
+- Fase 4, etapa 4E: comando `traceverdict benchmark` com 40 regressões e 40 controles (`benchmark/`),
+  clientes com defeito em `agents/defects.py` e 20 cenários novos. Commit local na branch
+  `feat/benchmark`.
+
 ## Em andamento
-- Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
-- Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
-  push, mergear e publicar a tag `v0.3.0`.
+- Fases 1, 2 e 3 na `main` com as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- Fase 4 em commits locais, empilhados até `feat/benchmark`.
 - Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 4, etapa 4E: 40 regressões conhecidas e 40 controles corretos. Mostrar o plano e esperar o ok.
-- Depois: pacote de reprodução anexável ao PR (pode usar o `reduce`) e adaptador MCP opcional.
+- Pacote de reprodução anexável ao PR (pode usar o `reduce`). Mostrar o plano e esperar o ok.
+- Depois: adaptador MCP opcional.

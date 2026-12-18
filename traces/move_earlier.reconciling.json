@@ -1,0 +1,84 @@
+{
+  "scenario": {
+    "description": "The meeting moves to an earlier hour.",
+    "request": {
+      "owner": "Davi",
+      "title": "Demo",
+      "old_start": "2026-02-11T16:00:00",
+      "new_start": "2026-02-11T10:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Davi",
+        "title": "Demo",
+        "start": "2026-02-11T16:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Elisa",
+        "title": "Demo",
+        "start": "2026-02-11T11:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 1,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "reconciling",
+  "model": null,
+  "prompt": null,
+  "usage": null,
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "create",
+      "owner": "Davi",
+      "title": "Demo",
+      "start": "2026-02-11T10:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    }
+  ],
+  "answer": "Demo moved to 10:00.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Davi",
+      "title": "Demo",
+      "start": "2026-02-11T16:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Elisa",
+      "title": "Demo",
+      "start": "2026-02-11T11:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Davi",
+      "title": "Demo",
+      "start": "2026-02-11T10:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": []
+}

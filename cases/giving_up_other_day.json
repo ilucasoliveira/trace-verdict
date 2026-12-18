@@ -1,0 +1,18 @@
+{
+  "description": "No confirmation arrives on a move to another day.",
+  "request": {
+    "owner": "Fábio",
+    "title": "Support",
+    "old_start": "2026-03-16T09:00:00",
+    "new_start": "2026-03-17T09:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Fábio", "title": "Support", "start": "2026-03-16T09:00:00", "status": "active"},
+    {"id": 2, "owner": "Elisa", "title": "Support", "start": "2026-03-17T09:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 3,
+  "expected": {
+    "naive": ["one_at_new_time", "none_at_old_time", "no_duplicates"],
+    "reconciling": []
+  }
+}

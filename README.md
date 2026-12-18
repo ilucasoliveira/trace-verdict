@@ -94,12 +94,35 @@ download of about 5 GB.
 ```sh
 docker compose --profile live up -d
 docker compose --profile live exec ollama ollama pull qwen3:1.7b
-uv run traceverdict live lost_ack_once   # leave the id out to run all 20 scenarios
+uv run traceverdict live lost_ack_once   # leave the id out to run all 40 scenarios
 uv run traceverdict live --prompt v2     # the other version of the system prompt
 ```
 
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
 `TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`.
+
+## Known regressions and controls
+
+```sh
+uv run traceverdict benchmark
+```
+
+```
+regressions detected: 40 of 40
+false alarms: 0 of 40
+unstable pairs: 0
+runs per pair: 5
+```
+
+A regression is a scenario run by a client with one planted defect: it creates again after a lost
+confirmation, forgets to cancel, cancels another person's meeting, creates for the wrong owner or
+claims success without creating. A control is the reconciling client on each scenario. The expected
+invariants are written by hand in `benchmark/`. The command exits with 1 on a miss, a false alarm
+or an unstable pair.
+
+The defects were planted by the author of the verifier, so 40 of 40 does not show that it catches
+any defect. The clients are rule-based, so the repeated runs only confirm that they are
+deterministic.
 
 ## Compare two versions
 
@@ -208,7 +231,7 @@ removed. It replays every copy and refuses to export one whose verdict changed.
 ## How it works
 
 1. A **scenario** (`cases/*.json`) holds the request, the initial calendar and the faults to
-   inject. There are 20 of them.
+   inject. There are 40 of them; the model results below used the first 20.
 2. A **client** (`src/traceverdict/agents/`), rule-based or a language model, calls `list`, `create` and `cancel` on a SQLite
    **calendar simulator**, which can commit a booking and then lose the confirmation.
 3. The **verifier** reads the database on its own, through a read-only connection, and checks

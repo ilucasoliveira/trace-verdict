@@ -394,3 +394,15 @@
   reexecução julga o que de fato aconteceu.
 - Fora: reduzir a agenda inicial e o número de confirmações perdidas. O segundo muda a reação do agente,
   então exigiria rodá-lo de novo.
+
+## Benchmark de regressões fora de `cases/`
+
+- Cada par é `cenário + cliente + invariantes esperadas`, em `benchmark/regressions.json` e
+  `benchmark/controls.json`. O esperado foi escrito à mão, a partir do que cada defeito faz.
+- Os defeitos ficam entre um cliente correto e o calendário, um por ferramenta, para isolar uma falha
+  por vez. O número de 8 pares por defeito e a cobertura das 5 invariantes são conferidos em teste.
+- Só o banco decide o veredito. O benchmark não grava rastro para os clientes com defeito.
+- Por quê: o campo `expected` dos cenários vale para os dois clientes de controle, que também geram os
+  rastros. Misturar os defeitos ali mudaria o formato do rastro e do replay.
+- Alternativa descartada: adicionar os defeitos a `CONTROLS`. `record`, `batch` e `compare` passariam a
+  rodar clientes quebrados de propósito.

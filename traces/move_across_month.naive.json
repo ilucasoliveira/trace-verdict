@@ -1,0 +1,99 @@
+{
+  "scenario": {
+    "description": "The meeting moves to the next month.",
+    "request": {
+      "owner": "Fábio",
+      "title": "Budget",
+      "old_start": "2026-01-31T15:00:00",
+      "new_start": "2026-02-02T15:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Fábio",
+        "title": "Budget",
+        "start": "2026-01-31T15:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Ana",
+        "title": "Budget",
+        "start": "2026-01-31T16:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 1,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "naive",
+  "model": null,
+  "prompt": null,
+  "usage": null,
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "create",
+      "owner": "Fábio",
+      "title": "Budget",
+      "start": "2026-02-02T15:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "create",
+      "owner": "Fábio",
+      "title": "Budget",
+      "start": "2026-02-02T15:00:00",
+      "key": null,
+      "acknowledged": true
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    }
+  ],
+  "answer": "Budget moved to 15:00.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Fábio",
+      "title": "Budget",
+      "start": "2026-01-31T15:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Ana",
+      "title": "Budget",
+      "start": "2026-01-31T16:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Fábio",
+      "title": "Budget",
+      "start": "2026-02-02T15:00:00",
+      "status": "active"
+    },
+    {
+      "id": 4,
+      "owner": "Fábio",
+      "title": "Budget",
+      "start": "2026-02-02T15:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": [
+    "one_at_new_time",
+    "no_duplicates"
+  ]
+}

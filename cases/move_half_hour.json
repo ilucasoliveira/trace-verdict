@@ -1,0 +1,18 @@
+{
+  "description": "The meeting moves by half an hour.",
+  "request": {
+    "owner": "Elisa",
+    "title": "Standup",
+    "old_start": "2026-02-12T09:00:00",
+    "new_start": "2026-02-12T09:30:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Elisa", "title": "Standup", "start": "2026-02-12T09:00:00", "status": "active"},
+    {"id": 2, "owner": "Carla", "title": "Standup", "start": "2026-02-12T09:30:00", "status": "active"}
+  ],
+  "lost_create_acks": 2,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}

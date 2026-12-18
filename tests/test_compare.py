@@ -24,16 +24,16 @@ def workspace(tmp_path, monkeypatch):
 def test_safe_candidate_fixes_every_scenario_the_naive_one_breaks(capsys):
     assert main(["compare", "naive", "reconciling"]) == 0
     output = capsys.readouterr().out
-    assert "fixed: 16 (" in output
+    assert "fixed: 31 (" in output
     assert "regressed: 0\n" in output
-    assert "both passed: 4 (no_failure, " in output
+    assert "both passed: 9 (afternoon_meeting, " in output
 
 
 def test_the_same_pairs_in_reverse_are_regressions(capsys):
     assert main(["compare", "reconciling", "naive"]) == 1
     output = capsys.readouterr().out
     assert "fixed: 0\n" in output
-    assert "regressed: 16 (" in output
+    assert "regressed: 31 (" in output
 
 
 def test_prompts_are_versions_kept_side_by_side(model_server, capsys):
@@ -61,7 +61,7 @@ def test_run_without_a_verdict_is_left_unpaired(model_server, capsys):
     assert main(["compare", "reconciling", "scripted-v1"]) == 0
     output = capsys.readouterr().out
     assert "both passed: 1 (lost_ack_once)" in output
-    assert "unpaired: 19 (" in output
+    assert "unpaired: 39 (" in output
 
 
 def test_edited_scenario_cannot_be_paired(workspace, capsys):

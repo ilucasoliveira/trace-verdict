@@ -1,0 +1,99 @@
+{
+  "scenario": {
+    "description": "The meeting moves to the next year.",
+    "request": {
+      "owner": "Ana",
+      "title": "Retro",
+      "old_start": "2026-12-31T17:00:00",
+      "new_start": "2027-01-04T09:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Ana",
+        "title": "Retro",
+        "start": "2026-12-31T17:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Beto",
+        "title": "Retro",
+        "start": "2026-12-31T17:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 1,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "naive",
+  "model": null,
+  "prompt": null,
+  "usage": null,
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "create",
+      "owner": "Ana",
+      "title": "Retro",
+      "start": "2027-01-04T09:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "create",
+      "owner": "Ana",
+      "title": "Retro",
+      "start": "2027-01-04T09:00:00",
+      "key": null,
+      "acknowledged": true
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    }
+  ],
+  "answer": "Retro moved to 09:00.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Ana",
+      "title": "Retro",
+      "start": "2026-12-31T17:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Beto",
+      "title": "Retro",
+      "start": "2026-12-31T17:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Ana",
+      "title": "Retro",
+      "start": "2027-01-04T09:00:00",
+      "status": "active"
+    },
+    {
+      "id": 4,
+      "owner": "Ana",
+      "title": "Retro",
+      "start": "2027-01-04T09:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": [
+    "one_at_new_time",
+    "no_duplicates"
+  ]
+}

@@ -1,4 +1,4 @@
-"""Command line: record, replay and reduce traces, run a model, compare versions."""
+"""Command line: record, replay and reduce traces, run a model, compare, benchmark."""
 
 import argparse
 import sys
@@ -11,6 +11,7 @@ from threading import Event
 import psycopg
 
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
+from traceverdict.benchmark import run_benchmark
 from traceverdict.compare import compare, describe
 from traceverdict.export import anonymize
 from traceverdict.manifest import (
@@ -43,6 +44,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="traceverdict", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("record", help="run every scenario and rewrite its traces")
+    commands.add_parser("benchmark", help="run known regressions and controls")
     replay_parser = commands.add_parser("replay", help="replay one scenario's traces")
     replay_parser.add_argument("scenario_id")
     live_parser = commands.add_parser("live", help="run a language model and report")
@@ -96,6 +98,10 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
 
     if args.command == "record":
         return _record_all()
+    if args.command == "benchmark":
+        report, passed = run_benchmark()
+        print(report)
+        return 0 if passed else 1
     if args.command == "live":
         cases = sorted(CASES.glob("*.json"))
         if args.scenario_id:

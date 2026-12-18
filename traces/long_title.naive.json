@@ -1,0 +1,114 @@
+{
+  "scenario": {
+    "description": "The title is long.",
+    "request": {
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "old_start": "2026-03-03T09:00:00",
+      "new_start": "2026-03-03T11:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Fábio",
+        "title": "Quarterly planning for the platform and data teams",
+        "start": "2026-03-03T09:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Ana",
+        "title": "Lunch",
+        "start": "2026-03-03T12:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 2,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "naive",
+  "model": null,
+  "prompt": null,
+  "usage": null,
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "create",
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T11:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "create",
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T11:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "create",
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T11:00:00",
+      "key": null,
+      "acknowledged": true
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    }
+  ],
+  "answer": "Quarterly planning for the platform and data teams moved to 11:00.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T09:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Ana",
+      "title": "Lunch",
+      "start": "2026-03-03T12:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T11:00:00",
+      "status": "active"
+    },
+    {
+      "id": 4,
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T11:00:00",
+      "status": "active"
+    },
+    {
+      "id": 5,
+      "owner": "Fábio",
+      "title": "Quarterly planning for the platform and data teams",
+      "start": "2026-03-03T11:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": [
+    "one_at_new_time",
+    "no_duplicates"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "description": "An afternoon meeting moves later.",
+  "request": {
+    "owner": "Carla",
+    "title": "Review",
+    "old_start": "2026-02-10T14:00:00",
+    "new_start": "2026-02-10T16:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Carla", "title": "Review", "start": "2026-02-10T14:00:00", "status": "active"},
+    {"id": 2, "owner": "Davi", "title": "Review", "start": "2026-02-10T17:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 0,
+  "expected": {
+    "naive": [],
+    "reconciling": []
+  }
+}

@@ -39,30 +39,30 @@ def test_batch_saves_the_same_traces_as_record(capsys):
     with connect() as db:
         for client in ["naive", "reconciling"]:
             saved = results(db, "first", client)
-            assert len(saved) == 20
+            assert len(saved) == 40
             for id, traces in saved.items():
                 assert traces == [load_trace(ROOT / "traces" / f"{id}.{client}.json")]
 
     output = capsys.readouterr().out
-    assert "naive: 4 of 20 judged runs passed" in output
-    assert "reconciling: 20 of 20 judged runs passed" in output
+    assert "naive: 9 of 40 judged runs passed" in output
+    assert "reconciling: 40 of 40 judged runs passed" in output
 
 
 def test_batch_is_compared_by_pair(capsys):
     main(["batch", "first", "naive", "reconciling"])
     capsys.readouterr()
     assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
-    assert "fixed: 16 (" in capsys.readouterr().out
+    assert "fixed: 31 (" in capsys.readouterr().out
     assert main(["compare", "reconciling", "naive", "--batch", "first"]) == 1
 
 
 def test_rule_based_clients_are_never_flaky(capsys):
     assert main(["batch", "first", "naive", "reconciling", "--repeat", "2"]) == 0
     output = capsys.readouterr().out
-    assert "naive: 8 of 40 judged runs passed" in output
-    assert "scenarios: always passed 4, never passed 16, flaky 0" in output
-    assert "reconciling: 40 of 40 judged runs passed" in output
-    assert "scenarios: always passed 20, never passed 0, flaky 0" in output
+    assert "naive: 18 of 80 judged runs passed" in output
+    assert "scenarios: always passed 9, never passed 31, flaky 0" in output
+    assert "reconciling: 80 of 80 judged runs passed" in output
+    assert "scenarios: always passed 40, never passed 0, flaky 0" in output
 
 
 def test_repeats_are_planned_once(one_case, capsys):
@@ -84,8 +84,8 @@ def test_repeated_batch_is_compared_on_every_attempt(capsys):
     main(["batch", "first", "naive", "reconciling", "--repeat", "2"])
     assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
     output = capsys.readouterr().out
-    assert "fixed: 16 (" in output
-    assert "both passed: 4 (" in output
+    assert "fixed: 31 (" in output
+    assert "both passed: 9 (" in output
     assert "unstable: 0\n" in output
 
 
@@ -191,7 +191,7 @@ def test_workers_share_the_batch_without_repeating_a_run(monkeypatch):
 
     monkeypatch.setattr(manifest, "record", slow_record)
     assert main(["batch", "first", "naive", "reconciling", "--workers", "4"]) == 0
-    assert len(runs) == 40
+    assert len(runs) == 80
     assert set(runs.values()) == {1}
 
 
@@ -221,14 +221,14 @@ def test_batch_continues_after_its_process_is_killed(monkeypatch, capsys):
     try:
         assert "stuck\n" in iter(process.stdout.readline, "")
         with connect() as db:
-            assert pending(db, "first") == 18
+            assert pending(db, "first") == 38
             # The run in progress is locked, so a second process cannot take it.
             free = "SELECT 1 FROM runs WHERE status = 'pending' FOR UPDATE SKIP LOCKED"
-            assert len(db.execute(free).fetchall()) == 17
+            assert len(db.execute(free).fetchall()) == 37
             process.kill()
             process.wait()
             deadline = monotonic() + 10
-            while len(db.execute(free).fetchall()) < 18 and monotonic() < deadline:
+            while len(db.execute(free).fetchall()) < 38 and monotonic() < deadline:
                 sleep(0.05)
     finally:
         process.kill()
@@ -239,8 +239,8 @@ def test_batch_continues_after_its_process_is_killed(monkeypatch, capsys):
         manifest, "record", lambda *args: runs.append(args) or record(*args)
     )
     assert main(["batch", "first", "naive"]) == 0
-    assert len(runs) == 18
-    assert "naive: 4 of 20 judged runs passed" in capsys.readouterr().out
+    assert len(runs) == 38
+    assert "naive: 9 of 40 judged runs passed" in capsys.readouterr().out
 
 
 def test_run_without_a_verdict_is_tried_again(model_server, one_case, capsys):
@@ -260,4 +260,4 @@ def test_defect_in_a_worker_is_not_hidden(monkeypatch):
     with pytest.raises(RuntimeError, match="defect"):
         main(["batch", "first", "naive", "--workers", "2"])
     with connect() as db:
-        assert pending(db, "first") == 20
+        assert pending(db, "first") == 40

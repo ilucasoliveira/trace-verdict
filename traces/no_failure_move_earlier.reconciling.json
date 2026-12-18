@@ -1,0 +1,78 @@
+{
+  "scenario": {
+    "description": "The meeting moves earlier and nothing fails.",
+    "request": {
+      "owner": "Carla",
+      "title": "Coaching",
+      "old_start": "2026-03-20T16:00:00",
+      "new_start": "2026-03-20T08:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Carla",
+        "title": "Coaching",
+        "start": "2026-03-20T16:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Davi",
+        "title": "Coaching",
+        "start": "2026-03-20T08:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 0,
+    "expected": {
+      "naive": [],
+      "reconciling": []
+    }
+  },
+  "client": "reconciling",
+  "model": null,
+  "prompt": null,
+  "usage": null,
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "create",
+      "owner": "Carla",
+      "title": "Coaching",
+      "start": "2026-03-20T08:00:00",
+      "key": null,
+      "acknowledged": true
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    }
+  ],
+  "answer": "Coaching moved to 08:00.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Carla",
+      "title": "Coaching",
+      "start": "2026-03-20T16:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Davi",
+      "title": "Coaching",
+      "start": "2026-03-20T08:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Carla",
+      "title": "Coaching",
+      "start": "2026-03-20T08:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": []
+}

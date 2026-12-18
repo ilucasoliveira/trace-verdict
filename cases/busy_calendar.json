@@ -1,0 +1,20 @@
+{
+  "description": "Several people have meetings around both times.",
+  "request": {
+    "owner": "Carla",
+    "title": "Design",
+    "old_start": "2026-03-10T09:00:00",
+    "new_start": "2026-03-10T11:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Carla", "title": "Design", "start": "2026-03-10T09:00:00", "status": "active"},
+    {"id": 2, "owner": "Davi", "title": "Design", "start": "2026-03-10T11:00:00", "status": "active"},
+    {"id": 3, "owner": "Ana", "title": "Lunch", "start": "2026-03-10T09:00:00", "status": "active"},
+    {"id": 4, "owner": "Beto", "title": "Review", "start": "2026-03-10T11:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 1,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}
