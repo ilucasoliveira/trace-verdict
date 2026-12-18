@@ -128,6 +128,11 @@
 
 ## Próximo passo
 - Auditoria, item M5: regras centrais sem teste que perceba a quebra. Falta o plano e o "ok" do Lucas.
+  - Ler primeiro: a seção M5 de `docs/audit.md` (arquivo local, fora do git).
+  - Criar a branch nova a partir de `fix/reduce-keeps-reason`, que já contém os itens A2, A1 e M1 a M4.
+  - Ordem sugerida na auditoria: dois lotes no mesmo banco, `v2` num lote, tentativas com resultados
+    diferentes; depois `benchmark` e `compare`. Cada teste novo precisa falhar com a alteração da tabela.
+  - Os números de linha da auditoria são do commit `f89d80f` e podem ter mudado.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
