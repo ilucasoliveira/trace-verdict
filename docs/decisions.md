@@ -336,3 +336,92 @@
 - Conclusão: a variação entre sessões é maior que a diferença entre os pedidos. Com uma execução por
   cenário não dá para dizer qual é melhor. As repetições são da Fase 4.
 - Alternativa descartada: publicar só a rodada nova, ou escolher a execução mais favorável.
+
+## Repetição é uma coluna da execução, e a tabela antiga é migrada
+- O que: `attempt` entra na chave primária de `runs`. `batch --repeat N` planeja N tentativas por
+  cenário e versão. Ao conectar, uma tabela sem `attempt` ganha a coluna com valor 1 e a chave nova,
+  tudo numa transação.
+- Por quê: as tentativas de um cenário ficam no mesmo lote e são contadas juntas. Os lotes da Fase 3
+  viram lotes de uma tentativa, sem perder nada.
+- Alternativa descartada: apagar e recriar a tabela, o que perderia os lotes salvos. Também descartado:
+  um lote por tentativa, que espalharia o mesmo cenário por vários nomes.
+- Ordem: a fila anda por tentativa primeiro. Um lote interrompido já cobriu todos os cenários pelo menos
+  uma vez.
+
+## `export` recusa lote com repetições
+- O que: com mais de uma tentativa por cenário, o comando para com erro.
+- Por quê: o export grava um arquivo por cenário, e escolher uma tentativa esconderia as outras.
+  Na 4A o `compare` também recusava. A 4B mudou isso.
+
+## Comparação com repetições: uma falha onde a base sempre passou é regressão
+- O que: em cada cenário, cada lado passou sempre, nunca ou às vezes. Nunca para sempre é `fixed`.
+  Sempre para qualquer falha é `regressed`. Sempre para sempre e nunca para nunca seguem como antes.
+  O resto vai para `unstable`, com as contagens dos dois lados. O código de saída é 1 só com `regressed`.
+- Por quê: a falha da candidata é um rastro concreto num cenário que a base nunca falhou. Passar às
+  vezes onde a base nunca passou não é correção. Com uma tentativa, nenhum lado fica instável e o
+  resultado é o mesmo de antes.
+- Alternativa descartada: comparar taxas com teste estatístico (Fisher). Com 5 tentativas o teste
+  quase nunca separa nada, e a regra ficaria difícil de explicar.
+- Limite: a regra é rígida. Uma falha rara que a base também teria, mas não mostrou em N tentativas,
+  bloqueia do mesmo jeito.
+
+## Resultado de 5 repetições publicado por sessão, não só no total
+- O que: `v1` passou em 32 de 100 e `v2` em 56 de 100. O lote foi interrompido na execução 82 e
+  retomado depois de o servidor do modelo reiniciar. Antes: 1 de 41 contra 18 de 41. Depois: 31 de 59
+  contra 38 de 59. O README mostra as duas divisões.
+- Por quê: antes do reinício, o `v1` começou 31 de 41 execuções cancelando o id 123, que não existe. É o
+  mesmo defeito da Fase 2. Depois do reinício, isso não aconteceu nenhuma vez. Só o total esconderia isso.
+- Conferido: o log de inicialização das duas sessões é igual (arquivo do modelo, contexto, threads,
+  biblioteca de CPU), e o cache de prompt começou vazio nas duas. A causa não foi encontrada. O reinício
+  coincide com a mudança, mas isso não prova que ele a causou.
+- Conclusão: o `v2` ficou à frente nas cinco rodadas. O tamanho da vantagem depende da sessão.
+- Como a divisão foi feita: a tabela não guarda horário. Pela ordem da fila, as 82 primeiras são as
+  tentativas 1 e 2 e `accents_and_quotes` da tentativa 3, para as duas versões.
+- Alternativa descartada: apagar o lote e rodar tudo de novo numa sessão só, o que esconderia a variação.
+
+## Redução: tira uma chamada por vez e exige as mesmas invariantes quebradas
+- O que: `reduce` remove uma chamada do rastro, reexecuta o resto com o `replay` numa agenda nova e só
+  aceita a versão menor se ela quebrar exatamente as mesmas invariantes. Quando aceita, recomeça do
+  início. Para quando nenhuma chamada pode sair sozinha.
+- Por quê: "ainda falha" reduziria todo rastro a nada, porque não fazer nada também reprova. Recomeçar
+  é preciso porque tirar uma chamada pode tornar outra desnecessária.
+- O veredito continua vindo do banco. Nenhum cliente ou modelo é chamado, então serve também para os
+  rastros do modelo e para cada tentativa de um lote.
+- Alternativa descartada: delta debugging (ddmin), que remove blocos. Os rastros têm poucas chamadas, e
+  uma por vez é mais fácil de explicar.
+- Limite: o resultado é mínimo só no sentido de que nenhuma chamada pode sair sozinha. Os ids criados
+  mudam quando um `create` sai, então um `cancel` gravado pode passar a apontar para outra reserva. A
+  reexecução julga o que de fato aconteceu.
+- Fora: reduzir a agenda inicial e o número de confirmações perdidas. O segundo muda a reação do agente,
+  então exigiria rodá-lo de novo.
+
+## Benchmark de regressões fora de `cases/`
+
+- Cada par é `cenário + cliente + invariantes esperadas`, em `benchmark/regressions.json` e
+  `benchmark/controls.json`. O esperado foi escrito à mão, a partir do que cada defeito faz.
+- Os defeitos ficam entre um cliente correto e o calendário, um por ferramenta, para isolar uma falha
+  por vez. O número de 8 pares por defeito e a cobertura das 5 invariantes são conferidos em teste.
+- Só o banco decide o veredito. O benchmark não grava rastro para os clientes com defeito.
+- Por quê: o campo `expected` dos cenários vale para os dois clientes de controle, que também geram os
+  rastros. Misturar os defeitos ali mudaria o formato do rastro e do replay.
+- Alternativa descartada: adicionar os defeitos a `CONTROLS`. `record`, `batch` e `compare` passariam a
+  rodar clientes quebrados de propósito.
+
+## Pacote de reprodução: um zip sem dados pessoais, lido só em memória
+- O que: `package` junta o rastro completo, o rastro reduzido e um relatório num `.zip`. O `replay` aceita
+  esse arquivo e reexecuta os dois rastros.
+- Por quê: o revisor do PR precisa ver a falha acontecer, sem modelo, rede ou PostgreSQL. O relatório
+  sozinho seria só um texto dizendo que falhou.
+- Sempre anonimiza, porque o PR pode ser público. O custo é perder a resposta do agente no pacote.
+- Num lote repetido, leva a primeira execução que falhou e o relatório diz quantas falharam.
+- O zip vem de outra pessoa, então é tratado como dado: só dois nomes fixos são lidos, nada é extraído
+  para o disco, e cada arquivo tem limite de 10 MB contado nos bytes lidos, não no cabeçalho. O texto da
+  resposta é impresso sem caracteres de controle.
+- Alternativa descartada: um comando novo só para reproduzir. O `replay` já faz a comparação.
+- Limite: prova que aquelas chamadas levam àquele veredito, não que um agente as fez. Quem julga é a
+  versão instalada do verificador, por isso a versão vai no relatório.
+
+## v1.0.0 sem o adaptador MCP
+- O que: a v1.0.0 fecha a Fase 4 sem o adaptador MCP, que fica para uma possível v1.1.0.
+- Por quê: ele é opcional no plano, traz uma dependência nova e não muda o que o verificador prova.
+- Alternativa descartada: fazer o adaptador antes, o que atrasaria a publicação do que já está pronto.

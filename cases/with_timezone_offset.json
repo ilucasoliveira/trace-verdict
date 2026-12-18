@@ -1,0 +1,18 @@
+{
+  "description": "Both times carry a timezone offset.",
+  "request": {
+    "owner": "Beto",
+    "title": "Handover",
+    "old_start": "2026-03-19T09:00:00-03:00",
+    "new_start": "2026-03-19T11:00:00-03:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Beto", "title": "Handover", "start": "2026-03-19T09:00:00-03:00", "status": "active"},
+    {"id": 2, "owner": "Ana", "title": "Handover", "start": "2026-03-19T11:00:00-03:00", "status": "active"}
+  ],
+  "lost_create_acks": 1,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}

@@ -1,3 +1,4 @@
+import os
 import shutil
 import subprocess
 import sys
@@ -6,6 +7,7 @@ from pathlib import Path
 from threading import Barrier
 from time import monotonic, sleep
 
+import psycopg
 import pytest
 from scripted_model import RECONCILES, RETRIES, use_raw
 
@@ -13,6 +15,7 @@ from traceverdict import manifest
 from traceverdict.cli import main
 from traceverdict.manifest import connect, pending, results
 from traceverdict.replay import load_trace, record
+from traceverdict.scenario import load
 
 ROOT = Path(__file__).parent.parent
 
@@ -36,21 +39,104 @@ def test_batch_saves_the_same_traces_as_record(capsys):
     with connect() as db:
         for client in ["naive", "reconciling"]:
             saved = results(db, "first", client)
-            assert len(saved) == 20
-            for id, trace in saved.items():
-                assert trace == load_trace(ROOT / "traces" / f"{id}.{client}.json")
+            assert len(saved) == 40
+            for id, traces in saved.items():
+                assert traces == [load_trace(ROOT / "traces" / f"{id}.{client}.json")]
 
     output = capsys.readouterr().out
-    assert "naive: 4 of 20 judged runs passed" in output
-    assert "reconciling: 20 of 20 judged runs passed" in output
+    assert "naive: 9 of 40 judged runs passed" in output
+    assert "reconciling: 40 of 40 judged runs passed" in output
 
 
 def test_batch_is_compared_by_pair(capsys):
     main(["batch", "first", "naive", "reconciling"])
     capsys.readouterr()
     assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
-    assert "fixed: 16 (" in capsys.readouterr().out
+    assert "fixed: 31 (" in capsys.readouterr().out
     assert main(["compare", "reconciling", "naive", "--batch", "first"]) == 1
+
+
+def test_rule_based_clients_are_never_flaky(capsys):
+    assert main(["batch", "first", "naive", "reconciling", "--repeat", "2"]) == 0
+    output = capsys.readouterr().out
+    assert "naive: 18 of 80 judged runs passed" in output
+    assert "scenarios: always passed 9, never passed 31, flaky 0" in output
+    assert "reconciling: 80 of 80 judged runs passed" in output
+    assert "scenarios: always passed 40, never passed 0, flaky 0" in output
+
+
+def test_repeats_are_planned_once(one_case, capsys):
+    assert main(["batch", "first", "naive", "--repeat", "3"]) == 0
+    assert main(["batch", "first", "naive", "--repeat", "3"]) == 0
+    assert main(["batch", "first", "naive", "--repeat", "4"]) == 0
+    with connect() as db:
+        [traces] = results(db, "first", "naive").values()
+    assert len(traces) == 4
+    assert "#4: done" in capsys.readouterr().out
+
+
+def test_one_attempt_is_reported_as_before(one_case, capsys):
+    assert main(["batch", "first", "naive", "--repeat", "1"]) == 0
+    assert "scenarios:" not in capsys.readouterr().out
+
+
+def test_repeated_batch_is_compared_on_every_attempt(capsys):
+    main(["batch", "first", "naive", "reconciling", "--repeat", "2"])
+    assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
+    output = capsys.readouterr().out
+    assert "fixed: 31 (" in output
+    assert "both passed: 9 (" in output
+    assert "unstable: 0\n" in output
+
+
+def test_repeated_batch_is_not_exported_by_one_attempt(tmp_path, capsys):
+    main(["batch", "first", "naive", "--repeat", "2"])
+    with pytest.raises(SystemExit) as error:
+        main(["export", "naive", str(tmp_path / "out"), "--batch", "first"])
+    assert error.value.code == 2
+    assert "naive has repeated runs in batch first" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
+
+
+# The table as phase 3 left it, before attempts existed.
+OLD_SCHEMA = """
+CREATE TABLE runs (
+    batch TEXT NOT NULL,
+    version TEXT NOT NULL,
+    scenario_id TEXT NOT NULL,
+    client TEXT NOT NULL,
+    model TEXT,
+    prompt TEXT,
+    scenario JSON NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'done', 'error')),
+    trace JSON,
+    error TEXT,
+    PRIMARY KEY (batch, version, scenario_id),
+    CHECK ((status = 'done') = (trace IS NOT NULL))
+)
+"""
+
+
+def test_batch_from_before_repeats_gets_more_attempts(one_case):
+    scenario = load(Path("cases/lost_ack_once.json")).model_dump_json()
+    url = os.environ["TRACEVERDICT_DATABASE_URL"]
+    with psycopg.connect(url, autocommit=True) as old:
+        old.execute(OLD_SCHEMA)
+        old.execute(
+            "INSERT INTO runs (batch, version, scenario_id, client, scenario, "
+            "status, error) VALUES ('old', 'naive', 'lost_ack_once', 'naive', %s, "
+            "'error', 'server down')",
+            (scenario,),
+        )
+    with connect() as db:
+        row = db.execute("SELECT attempt, error FROM runs").fetchone()
+    assert row == {"attempt": 1, "error": "server down"}
+
+    # Attempt 2 shares the old primary key, so this fails without the migration.
+    assert main(["batch", "old", "naive", "--repeat", "2"]) == 0
+    with connect() as db:
+        assert [len(t) for t in results(db, "old", "naive").values()] == [2]
 
 
 def test_finished_run_is_not_repeated(model_server, one_case):
@@ -78,7 +164,7 @@ def test_null_character_from_the_model_is_saved(model_server, one_case):
     model_server.replies = [use_raw("create", create), *RECONCILES]
     assert main(["batch", "first", "v1"]) == 0
     with connect() as db:
-        trace = results(db, "first", "scripted-v1")["lost_ack_once"]
+        [trace] = results(db, "first", "scripted-v1")["lost_ack_once"]
     assert trace.calls[0].title == "\0"
 
 
@@ -105,7 +191,7 @@ def test_workers_share_the_batch_without_repeating_a_run(monkeypatch):
 
     monkeypatch.setattr(manifest, "record", slow_record)
     assert main(["batch", "first", "naive", "reconciling", "--workers", "4"]) == 0
-    assert len(runs) == 40
+    assert len(runs) == 80
     assert set(runs.values()) == {1}
 
 
@@ -135,14 +221,14 @@ def test_batch_continues_after_its_process_is_killed(monkeypatch, capsys):
     try:
         assert "stuck\n" in iter(process.stdout.readline, "")
         with connect() as db:
-            assert pending(db, "first") == 18
+            assert pending(db, "first") == 38
             # The run in progress is locked, so a second process cannot take it.
             free = "SELECT 1 FROM runs WHERE status = 'pending' FOR UPDATE SKIP LOCKED"
-            assert len(db.execute(free).fetchall()) == 17
+            assert len(db.execute(free).fetchall()) == 37
             process.kill()
             process.wait()
             deadline = monotonic() + 10
-            while len(db.execute(free).fetchall()) < 18 and monotonic() < deadline:
+            while len(db.execute(free).fetchall()) < 38 and monotonic() < deadline:
                 sleep(0.05)
     finally:
         process.kill()
@@ -153,8 +239,8 @@ def test_batch_continues_after_its_process_is_killed(monkeypatch, capsys):
         manifest, "record", lambda *args: runs.append(args) or record(*args)
     )
     assert main(["batch", "first", "naive"]) == 0
-    assert len(runs) == 18
-    assert "naive: 4 of 20 judged runs passed" in capsys.readouterr().out
+    assert len(runs) == 38
+    assert "naive: 9 of 40 judged runs passed" in capsys.readouterr().out
 
 
 def test_run_without_a_verdict_is_tried_again(model_server, one_case, capsys):
@@ -174,4 +260,4 @@ def test_defect_in_a_worker_is_not_hidden(monkeypatch):
     with pytest.raises(RuntimeError, match="defect"):
         main(["batch", "first", "naive", "--workers", "2"])
     with connect() as db:
-        assert pending(db, "first") == 20
+        assert pending(db, "first") == 40

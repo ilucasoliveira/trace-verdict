@@ -5,6 +5,8 @@ import pytest
 from scripted_model import RECONCILES, RETRIES
 
 from traceverdict.cli import main
+from traceverdict.compare import compare
+from traceverdict.replay import load_trace
 
 ROOT = Path(__file__).parent.parent
 
@@ -22,16 +24,16 @@ def workspace(tmp_path, monkeypatch):
 def test_safe_candidate_fixes_every_scenario_the_naive_one_breaks(capsys):
     assert main(["compare", "naive", "reconciling"]) == 0
     output = capsys.readouterr().out
-    assert "fixed: 16 (" in output
+    assert "fixed: 31 (" in output
     assert "regressed: 0\n" in output
-    assert "both passed: 4 (no_failure, " in output
+    assert "both passed: 9 (afternoon_meeting, " in output
 
 
 def test_the_same_pairs_in_reverse_are_regressions(capsys):
     assert main(["compare", "reconciling", "naive"]) == 1
     output = capsys.readouterr().out
     assert "fixed: 0\n" in output
-    assert "regressed: 16 (" in output
+    assert "regressed: 31 (" in output
 
 
 def test_prompts_are_versions_kept_side_by_side(model_server, capsys):
@@ -59,7 +61,7 @@ def test_run_without_a_verdict_is_left_unpaired(model_server, capsys):
     assert main(["compare", "reconciling", "scripted-v1"]) == 0
     output = capsys.readouterr().out
     assert "both passed: 1 (lost_ack_once)" in output
-    assert "unpaired: 19 (" in output
+    assert "unpaired: 39 (" in output
 
 
 def test_edited_scenario_cannot_be_paired(workspace, capsys):
@@ -77,3 +79,38 @@ def test_unknown_version_is_rejected(capsys):
         main(["compare", "naive", "missing"])
     assert error.value.code == 2
     assert "no scenario in common" in capsys.readouterr().err
+
+
+def runs(scenario: str, *passes: bool) -> dict:
+    client = {True: "reconciling", False: "naive"}
+    return {
+        scenario: [
+            load_trace(ROOT / "traces" / f"{scenario}.{client[ok]}.json")
+            for ok in passes
+        ]
+    }
+
+
+def test_one_failure_where_the_base_always_passed_is_a_regression():
+    result = compare(
+        runs("lost_ack_once", True, True), runs("lost_ack_once", True, False)
+    )
+    assert result.regressed == ["lost_ack_once"]
+
+
+def test_passing_only_sometimes_is_not_a_fix():
+    result = compare(
+        runs("lost_ack_once", False, False), runs("lost_ack_once", False, True)
+    )
+    assert result.fixed == []
+    assert result.unstable == ["lost_ack_once 0/2 -> 1/2"]
+
+
+def test_steady_sides_are_grouped_as_with_one_run():
+    assert compare(
+        runs("lost_ack_once", False), runs("lost_ack_once", True, True)
+    ).fixed
+    assert compare(runs("lost_ack_once", True), runs("lost_ack_once", True)).both_passed
+    assert compare(
+        runs("lost_ack_once", False), runs("lost_ack_once", False)
+    ).both_failed

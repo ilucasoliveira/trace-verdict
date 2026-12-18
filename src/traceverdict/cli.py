@@ -1,4 +1,4 @@
-"""Command line: record and replay traces, run a live model and compare versions."""
+"""Command line: record, replay, reduce, package, run a model, compare, benchmark."""
 
 import argparse
 import sys
@@ -11,6 +11,7 @@ from threading import Event
 import psycopg
 
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
+from traceverdict.benchmark import run_benchmark
 from traceverdict.compare import compare, describe
 from traceverdict.export import anonymize
 from traceverdict.manifest import (
@@ -21,8 +22,17 @@ from traceverdict.manifest import (
     run_next,
     versions_of,
 )
+from traceverdict.package import read_package, write_package
+from traceverdict.reduce import reduce
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
-from traceverdict.report import Outcome, classify, describe_usage, summarize
+from traceverdict.report import (
+    Outcome,
+    classify,
+    describe_calls,
+    describe_repeats,
+    describe_usage,
+    summarize,
+)
 from traceverdict.scenario import CASES, CONTROLS, Scenario, load
 from traceverdict.telemetry import configure
 
@@ -36,8 +46,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="traceverdict", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("record", help="run every scenario and rewrite its traces")
+    commands.add_parser("benchmark", help="run known regressions and controls")
     replay_parser = commands.add_parser("replay", help="replay one scenario's traces")
-    replay_parser.add_argument("scenario_id")
+    replay_parser.add_argument("scenario_id", help="or a .zip made by package")
     live_parser = commands.add_parser("live", help="run a language model and report")
     live_parser.add_argument("scenario_id", nargs="?", help="default: every scenario")
     live_parser.add_argument("--prompt", choices=PROMPTS, default="v1")
@@ -55,12 +66,33 @@ def main(argv: Sequence[str] | None = None) -> int:
     batch_parser.add_argument(
         "--workers", type=int, choices=range(1, 17), default=1, metavar="1-16"
     )
+    batch_parser.add_argument(
+        "--repeat",
+        type=int,
+        choices=range(1, 101),
+        default=1,
+        metavar="1-100",
+        help="runs per scenario and version",
+    )
     export_parser = commands.add_parser(
         "export", help="copy the traces of one version without personal data"
     )
     export_parser.add_argument("version")
     export_parser.add_argument("folder", type=Path, help="must not exist yet")
     export_parser.add_argument("--batch", help="read the runs from this batch")
+    reduce_parser = commands.add_parser(
+        "reduce", help="find the fewest calls that cause the same failure"
+    )
+    reduce_parser.add_argument("scenario_id")
+    reduce_parser.add_argument("version")
+    reduce_parser.add_argument("--batch", help="read the runs from this batch")
+    package_parser = commands.add_parser(
+        "package", help="pack a failed run in a zip file to attach to a pull request"
+    )
+    package_parser.add_argument("scenario_id")
+    package_parser.add_argument("version")
+    package_parser.add_argument("file", type=Path, help="a new .zip file")
+    package_parser.add_argument("--batch", help="read the runs from this batch")
     args = parser.parse_args(argv)
 
     if args.command in ("live", "batch"):  # The other commands stay offline.
@@ -75,6 +107,10 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
 
     if args.command == "record":
         return _record_all()
+    if args.command == "benchmark":
+        report, passed = run_benchmark()
+        print(report)
+        return 0 if passed else 1
     if args.command == "live":
         cases = sorted(CASES.glob("*.json"))
         if args.scenario_id:
@@ -83,16 +119,18 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             parser.error(f"no scenario to run in {CASES}")
         return _run_live(cases, args.prompt)
     if args.command == "compare":
-        base = _version(args.base, args.batch)
-        candidate = _version(args.candidate, args.batch)
         try:
+            base = _version(args.base, args.batch)
+            candidate = _version(args.candidate, args.batch)
             comparison = compare(base, candidate)
         except ValueError as error:
             parser.error(str(error))
         print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
         # Only the pairs, so both sides paid for the same work.
-        for name, traces in [(args.base, base), (args.candidate, candidate)]:
-            paired = [traces[id] for id in base.keys() & candidate.keys()]
+        for name, runs in [(args.base, base), (args.candidate, candidate)]:
+            paired = [
+                trace for id in base.keys() & candidate.keys() for trace in runs[id]
+            ]
             if any(trace.usage for trace in paired):
                 print(f"  {name} {describe_usage(paired)}")
         return 1 if comparison.regressed else 0
@@ -100,13 +138,16 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         scenarios = {path.stem: load(path) for path in CASES.glob("*.json")}
         if not scenarios:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_batch(args.name, args.version, scenarios, args.workers)
+        return _run_batch(args.name, args.version, scenarios, args.workers, args.repeat)
     if args.command == "export":
         try:
-            safe = {
-                id: anonymize(trace)
-                for id, trace in _version(args.version, args.batch).items()
-            }
+            runs = _version(args.version, args.batch)
+            # One file per scenario; picking one attempt would hide the others.
+            if any(len(traces) > 1 for traces in runs.values()):
+                raise ValueError(
+                    f"{args.version} has repeated runs in batch {args.batch}"
+                )
+            safe = {id: anonymize(traces[0]) for id, traces in runs.items()}
             if not safe:
                 parser.error(f"no trace of {args.version}")
             args.folder.mkdir(parents=True)  # Never writes over other traces.
@@ -116,7 +157,30 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             _save(trace, args.folder / f"{id}.json")
         print(f"{len(safe)} traces exported to {args.folder}")
         return 0
+    if args.command == "reduce":
+        try:
+            runs = _runs(args.scenario_id, args.version, args.batch)
+            for number, trace in enumerate(runs, start=1):
+                print(f"run {number} of {len(runs)}: {_describe_reduced(trace)}")
+        except ValueError as error:
+            parser.error(str(error))
+        return 0
 
+    if args.command == "package":
+        try:
+            runs = _runs(args.scenario_id, args.version, args.batch)
+            write_package(args.file, args.scenario_id, runs)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        print(f"failed run packaged in {args.file}")
+        return 0
+
+    if args.scenario_id.lower().endswith(".zip"):
+        try:
+            traces = read_package(Path(args.scenario_id))
+        except ValueError as error:
+            parser.error(str(error))
+        return _replay([(f"{name} ({t.version})", t) for name, t in traces.items()])
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
         if not path.is_file():
@@ -124,23 +188,44 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     live_paths = [
         folder / f"{args.scenario_id}.json" for folder in sorted(LIVE_TRACES.glob("*"))
     ]
-    return _replay(paths + [path for path in live_paths if path.is_file()])
+    paths += [path for path in live_paths if path.is_file()]
+    return _replay([(trace.version, trace) for trace in map(load_trace, paths)])
 
 
-def _version(name: str, batch: str | None) -> dict[str, Trace]:
-    """Load every trace of one version, keyed by scenario."""
+def _version(name: str, batch: str | None) -> dict[str, list[Trace]]:
+    """Load every judged trace of one version, keyed by scenario."""
     if batch:
         with connect() as db:
             runs = results(db, batch, name)
-        return {id: trace for id, trace in runs.items() if trace}
+        judged = {
+            id: [trace for trace in traces if trace] for id, traces in runs.items()
+        }
+        return {id: traces for id, traces in judged.items() if traces}
     if name in CONTROLS:
         folder, suffix = TRACES, f".{name}.json"
     else:
         folder, suffix = LIVE_TRACES / name, ".json"
     return {
-        path.name.removesuffix(suffix): load_trace(path)
+        path.name.removesuffix(suffix): [load_trace(path)]
         for path in sorted(folder.glob(f"*{suffix}"))
     }
+
+
+def _runs(scenario_id: str, version: str, batch: str | None) -> list[Trace]:
+    runs = _version(version, batch).get(scenario_id)
+    if not runs:
+        raise ValueError(f"no trace of {version} for {scenario_id}")
+    return runs
+
+
+def _describe_reduced(trace: Trace) -> str:
+    if not trace.violations:
+        return "PASS, nothing to reduce"
+    reduced = reduce(trace)
+    return (
+        f"FAIL ({', '.join(reduced.violations)}), "
+        f"{len(trace.calls)} -> {len(reduced.calls)} calls\n{describe_calls(reduced)}"
+    )
 
 
 def _trace_path(scenario_id: str, client: str) -> Path:
@@ -193,10 +278,14 @@ def _work(name: str, stop: Event) -> None:
 
 
 def _run_batch(
-    name: str, versions: list[str], scenarios: dict[str, Scenario], workers: int
+    name: str,
+    versions: list[str],
+    scenarios: dict[str, Scenario],
+    workers: int,
+    repeat: int,
 ) -> int:
     with connect() as db:
-        plan(db, name, versions, scenarios)
+        plan(db, name, versions, scenarios, repeat)
         stop = Event()
         with ThreadPoolExecutor(workers) as pool:
             tasks = [pool.submit(_work, name, stop) for _ in range(workers)]
@@ -211,8 +300,11 @@ def _run_batch(
 
         failed = False
         for version in versions_of(db, name):
-            traces = list(results(db, name, version).values())
+            runs = results(db, name, version)
+            traces = [trace for attempts in runs.values() for trace in attempts]
             print(f"\n{version}: {summarize([classify(t) for t in traces])}")
+            if any(len(attempts) > 1 for attempts in runs.values()):
+                print(describe_repeats(runs))
             judged = [trace for trace in traces if trace]
             if any(trace.usage for trace in judged):
                 print(describe_usage(judged))
@@ -229,10 +321,9 @@ def _save(trace: Trace, path: Path) -> None:
     )
 
 
-def _replay(paths: list[Path]) -> int:
+def _replay(traces: list[tuple[str, Trace]]) -> int:
     all_reproduced = True
-    for path in paths:
-        recorded = load_trace(path)
+    for name, recorded in traces:
         with TemporaryDirectory() as folder:
             replayed = replay(recorded, Path(folder) / "calendar.db")
 
@@ -244,7 +335,10 @@ def _replay(paths: list[Path]) -> int:
         all_reproduced = all_reproduced and not different
         outcome = f"DIVERGED in {', '.join(different)}" if different else "reproduced"
         broken = ", ".join(replayed.violations)
-        print(f"{replayed.version}: {outcome}")
-        print(f"  agent said: {replayed.answer or '(gave up without an answer)'}")
+        # A package may come from someone else; its text must not control the terminal.
+        answer = replayed.answer or "(gave up without an answer)"
+        answer = "".join(c if c.isprintable() else " " for c in answer)
+        print(f"{name}: {outcome}")
+        print(f"  agent said: {answer}")
         print(f"  verdict: {f'FAIL ({broken})' if broken else 'PASS'}")
     return 0 if all_reproduced else 1

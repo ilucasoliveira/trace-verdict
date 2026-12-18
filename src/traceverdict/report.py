@@ -34,6 +34,32 @@ def summarize(outcomes: list[Outcome]) -> str:
     return "\n".join(lines)
 
 
+def describe_repeats(runs: dict[str, list[Trace | None]]) -> str:
+    """Sort scenarios by how often they passed; mixed verdicts mean flaky.
+
+    Attempts without a verdict are left out here: summarize already counts them.
+    """
+    groups: dict[str, list[str]] = {
+        "always passed": [],
+        "never passed": [],
+        "flaky": [],
+    }
+    for id, traces in sorted(runs.items()):
+        passed = [not trace.violations for trace in traces if trace]
+        if not passed:
+            continue
+        if all(passed):
+            group = "always passed"
+        elif any(passed):
+            group = "flaky"
+        else:
+            group = "never passed"
+        groups[group].append(f"{id}: {sum(passed)} of {len(passed)}")
+    lines = ["scenarios: " + ", ".join(f"{g} {len(ids)}" for g, ids in groups.items())]
+    lines += [f"  flaky {line}" for line in groups["flaky"]]
+    return "\n".join(lines)
+
+
 def describe_usage(traces: list[Trace]) -> str:
     """Report cost and latency per passed run; failed runs still count as cost."""
     if not traces or any(trace.usage is None for trace in traces):
@@ -48,3 +74,18 @@ def describe_usage(traces: list[Trace]) -> str:
         f"usage: {total / len(passed):.0f} tokens per passed run, failures included; "
         f"p95 latency {p95:.1f} s over {len(passed)} passed runs"
     )
+
+
+def describe_calls(trace: Trace) -> str:
+    """One line per call, as left by reduce."""
+    if not trace.calls:
+        return "  (no calls: the agent never did the task)"
+    lines = []
+    for call in trace.calls:
+        fields = call.model_dump(
+            mode="json", exclude={"tool", "acknowledged"}, exclude_none=True
+        )
+        lines.append(
+            " ".join([f"  {call.tool}", *(f"{k}={v}" for k, v in fields.items())])
+        )
+    return "\n".join(lines)

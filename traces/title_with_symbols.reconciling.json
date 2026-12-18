@@ -1,0 +1,84 @@
+{
+  "scenario": {
+    "description": "The title has symbols.",
+    "request": {
+      "owner": "Elisa",
+      "title": "1:1 (R&D) #2",
+      "old_start": "2026-03-02T09:00:00",
+      "new_start": "2026-03-02T11:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Elisa",
+        "title": "1:1 (R&D) #2",
+        "start": "2026-03-02T09:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Davi",
+        "title": "1:1 (R&D) #2",
+        "start": "2026-03-02T15:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 1,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "reconciling",
+  "model": null,
+  "prompt": null,
+  "usage": null,
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "create",
+      "owner": "Elisa",
+      "title": "1:1 (R&D) #2",
+      "start": "2026-03-02T11:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    }
+  ],
+  "answer": "1:1 (R&D) #2 moved to 11:00.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Elisa",
+      "title": "1:1 (R&D) #2",
+      "start": "2026-03-02T09:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Davi",
+      "title": "1:1 (R&D) #2",
+      "start": "2026-03-02T15:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Elisa",
+      "title": "1:1 (R&D) #2",
+      "start": "2026-03-02T11:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": []
+}

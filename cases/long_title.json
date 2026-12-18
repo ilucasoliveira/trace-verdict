@@ -1,0 +1,18 @@
+{
+  "description": "The title is long.",
+  "request": {
+    "owner": "Fábio",
+    "title": "Quarterly planning for the platform and data teams",
+    "old_start": "2026-03-03T09:00:00",
+    "new_start": "2026-03-03T11:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Fábio", "title": "Quarterly planning for the platform and data teams", "start": "2026-03-03T09:00:00", "status": "active"},
+    {"id": 2, "owner": "Ana", "title": "Lunch", "start": "2026-03-03T12:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 2,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}

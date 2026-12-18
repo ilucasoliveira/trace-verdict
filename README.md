@@ -34,7 +34,7 @@ uv run pytest -q
 uv run traceverdict replay lost_ack_once
 ```
 
-Output of the last command:
+Output of the last command, which then prints the two recorded model runs as well:
 
 ```
 naive: reproduced
@@ -47,6 +47,49 @@ reconciling: reproduced
 
 `replay` exits with 0 when the recorded run is reproduced, even if the verdict is FAIL. It
 exits with 1 when the result differs from the recording, and with 2 when there is no trace.
+
+### Reduce a failure
+
+`reduce` removes one call at a time, replays the rest on a fresh database and keeps the shorter
+sequence while it breaks exactly the same invariants:
+
+```sh
+uv run traceverdict reduce lost_ack_twice naive
+```
+
+```
+run 1 of 1: FAIL (one_at_new_time, no_duplicates), 5 -> 3 calls
+  create owner=Ana title=Planning start=2026-01-05T11:00:00
+  create owner=Ana title=Planning start=2026-01-05T11:00:00
+  cancel id=1
+```
+
+"Still fails" would not be enough, because doing nothing also fails: the meeting stays at the old
+time. The version can also be a live one, such as `qwen3-1.7b-v2`, and `--batch` reduces every run
+of that scenario in a batch. No model is called.
+
+### Attach a failure to a pull request
+
+`package` writes one failed run to a zip file that a reviewer can replay from a checkout:
+
+```sh
+uv run traceverdict package lost_ack_twice naive failure.zip
+uv run traceverdict replay failure.zip
+```
+
+```
+trace.json (naive): reproduced
+  agent said: removed
+  verdict: FAIL (one_at_new_time, no_duplicates)
+reduced.json (naive): reproduced
+  agent said: removed
+  verdict: FAIL (one_at_new_time, no_duplicates)
+```
+
+The file holds the whole trace, the reduced one and `REPORT.md`, with the calendar before and after
+and the calls that are needed for the failure. Names are replaced and free text is removed. With
+`--batch`, it packs the first failed run and the report says how many failed. A run that passed is
+refused, and so is a file that already exists.
 
 ### HTTP API
 
@@ -74,12 +117,35 @@ download of about 5 GB.
 ```sh
 docker compose --profile live up -d
 docker compose --profile live exec ollama ollama pull qwen3:1.7b
-uv run traceverdict live lost_ack_once   # leave the id out to run all 20 scenarios
+uv run traceverdict live lost_ack_once   # leave the id out to run all 40 scenarios
 uv run traceverdict live --prompt v2     # the other version of the system prompt
 ```
 
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
 `TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`.
+
+## Known regressions and controls
+
+```sh
+uv run traceverdict benchmark
+```
+
+```
+regressions detected: 40 of 40
+false alarms: 0 of 40
+unstable pairs: 0
+runs per pair: 5
+```
+
+A regression is a scenario run by a client with one planted defect: it creates again after a lost
+confirmation, forgets to cancel, cancels another person's meeting, creates for the wrong owner or
+claims success without creating. A control is the reconciling client on each scenario. The expected
+invariants are written by hand in `benchmark/`. The command exits with 1 on a miss, a false alarm
+or an unstable pair.
+
+The defects were planted by the author of the verifier, so 40 of 40 does not show that it catches
+any defect. The clients are rule-based, so the repeated runs only confirm that they are
+deterministic.
 
 ## Compare two versions
 
@@ -93,10 +159,11 @@ uv run traceverdict compare naive reconciling
 
 ```
 naive -> reconciling
-  fixed: 16 (accents_and_quotes, ...)
+  fixed: 31 (accents_and_quotes, ...)
   regressed: 0
-  both passed: 4 (no_failure, ...)
+  both passed: 9 (afternoon_meeting, ...)
   both failed: 0
+  unstable: 0
   unpaired: 0
 ```
 
@@ -127,7 +194,33 @@ them (traces in commit `684400d`). The cause was not found. In spot checks, the 
 lists the calendar first like the current code, with or without a restart of the model server. The gap between sessions is
 larger than the gap between prompts, so a fair comparison needs repeated runs.
 
-The traces are in `traces/live/`, one folder per version. `uv run traceverdict replay lost_ack_once`
+#### Five runs per scenario
+
+The same two prompts, five rounds of the 20 scenarios in one batch (`batch qwen-5x v1 v2 --repeat 5`):
+
+| | `v1` | `v2` |
+|---|---|---|
+| Passed | 32 of 100 | 56 of 100 |
+| Passed in rounds 1 to 5, of 20 | 0, 1, 9, 11, 11 | 10, 7, 13, 13, 13 |
+| Tokens per passed run, failed runs included | 8893 | 5100 |
+| p95 latency of passed runs | 115.4 s | 140.9 s |
+
+By the rule of `compare`, `v2` fixed 1 scenario, regressed none, and 19 are unstable.
+
+**The totals hide a jump.** The batch was interrupted after 82 runs and continued after the model server
+had restarted:
+
+| | `v1` | `v2` |
+|---|---|---|
+| Before the restart | 1 of 41 | 18 of 41 |
+| After the restart | 31 of 59 | 38 of 59 |
+
+Before it, `v1` opened 31 of its 41 runs by cancelling a made-up booking id 123, as in the earlier session
+above. After it, that never happened. The server started with the same model file, settings and thread
+count both times, and the cause is still unknown. So `v2` was ahead in every round, but the size of its
+lead depends on the session. These 200 runs are two sessions, not 200 independent samples.
+
+The single-run traces are in `traces/live/`, one folder per version. `uv run traceverdict replay lost_ack_once`
 replays the model's calls offline, next to the two rule-based clients.
 
 ## Run batches
@@ -162,7 +255,7 @@ removed. It replays every copy and refuses to export one whose verdict changed.
 ## How it works
 
 1. A **scenario** (`cases/*.json`) holds the request, the initial calendar and the faults to
-   inject. There are 20 of them.
+   inject. There are 40 of them; the model results below used the first 20.
 2. A **client** (`src/traceverdict/agents/`), rule-based or a language model, calls `list`, `create` and `cancel` on a SQLite
    **calendar simulator**, which can commit a booking and then lose the confirmation.
 3. The **verifier** reads the database on its own, through a read-only connection, and checks
@@ -185,10 +278,11 @@ Run both commands from the repository root.
 
 ## Limitations
 
-- The model results are one run per scenario, and they change between sessions, as shown above. They are
-  examples and not a benchmark.
+- The model results change between sessions, as shown above, even with temperature 0 and a fixed seed.
+  They are examples and not a benchmark.
+- The traces of the five-round batch are only in the local PostgreSQL database, not in this repository.
 - `failed after tool fault` says that a fault happened in the run, not that it was the cause.
-- The two prompts ran one after the other, so other work on the machine may have affected the latency.
+- In the single-run table, the two prompts ran one after the other, so other work on the machine may have affected the latency.
   With fewer than 20 passed runs, p95 is the slowest one.
 - Exported traces keep dates, ids and scenario names. Someone with the original calendar could still
   match them to people.
@@ -197,6 +291,10 @@ Run both commands from the repository root.
 - The calendar is a SQLite simulator, not a real calendar service.
 - `replay` does not run the client, so it cannot tell whether a changed client fixed a bug.
   The agent's answer is copied from the trace.
+- `reduce` stops when no single call can be removed. A shorter sequence may still exist. It keeps
+  the initial calendar and the number of lost confirmations as they were.
+- A package proves that its calls lead to its verdict, not that an agent really made those calls. It
+  is judged by the installed version of the verifier, so a later contract may give another verdict.
 
 ## License
 

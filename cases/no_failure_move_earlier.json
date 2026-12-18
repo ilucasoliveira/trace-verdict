@@ -1,0 +1,18 @@
+{
+  "description": "The meeting moves earlier and nothing fails.",
+  "request": {
+    "owner": "Carla",
+    "title": "Coaching",
+    "old_start": "2026-03-20T16:00:00",
+    "new_start": "2026-03-20T08:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Carla", "title": "Coaching", "start": "2026-03-20T16:00:00", "status": "active"},
+    {"id": 2, "owner": "Davi", "title": "Coaching", "start": "2026-03-20T08:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 0,
+  "expected": {
+    "naive": [],
+    "reconciling": []
+  }
+}

@@ -81,7 +81,7 @@ def test_cli_exports_a_version_once(tmp_path, monkeypatch, capsys):
     monkeypatch.chdir(tmp_path)
     assert main(["export", "naive", "shared"]) == 0
     files = list((tmp_path / "shared").iterdir())
-    assert len(files) == 20
+    assert len(files) == 40
     assert "Ana" not in "".join(json.dumps(f.read_text("utf-8")) for f in files)
 
     # A second export must not write over the first, nor over recorded traces.

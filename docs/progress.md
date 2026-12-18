@@ -58,13 +58,41 @@
   regredidos), rastros em `traces/live/`, README e versão 0.3.0. 298 testes no total. Commit local na
   branch `feat/compare-prompts`.
 
+- Fase 4, etapa 4A: `batch --repeat N`, coluna `attempt` no manifesto com migração da tabela antiga, e
+  relatório de cenários sempre aprovados, nunca aprovados e instáveis (`describe_repeats` em
+  `src/traceverdict/report.py`). 304 testes no total. Commit local na branch `feat/repeats`.
+
+- Fase 4, etapa 4B: `compare` usa todas as tentativas de um lote. Novo grupo `unstable` com as
+  contagens (`x 2/5 -> 4/5`). Sempre aprovado na base e alguma falha na candidata conta como regressão.
+  `export` continua recusando lote com repetições. 308 testes. Commit local na branch
+  `feat/compare-repeats`.
+
+- Fase 4, etapa 4C: `v1` e `v2` 5 vezes no Qwen3-1.7B, lote `qwen-5x` (32 e 56 aprovados em 100; 1
+  corrigido, 0 regredidos, 19 instáveis). O resultado mudou depois que o servidor do modelo reiniciou no
+  meio do lote. Só README e docs, 308 testes. Commit local na branch `feat/qwen-repeats`.
+
+- Fase 4, etapa 4D: comando `traceverdict reduce <cenário> <versão> [--batch]` (`src/traceverdict/reduce.py`),
+  que tira chamadas do rastro até sobrar só o necessário para quebrar as mesmas invariantes.
+  `tests/test_reduce.py`. 347 testes no total. Commit local na branch `feat/reduce-calls`.
+
+- Fase 4, etapa 4E: comando `traceverdict benchmark` com 40 regressões e 40 controles (`benchmark/`),
+  clientes com defeito em `agents/defects.py` e 20 cenários novos. Commit local na branch
+  `feat/benchmark`.
+
+- Fase 4, etapa 4F: comando `traceverdict package <cenário> <versão> <arquivo.zip> [--batch]`
+  (`src/traceverdict/package.py`), e `replay` aceita o `.zip`. `tests/test_reproduction.py`. 495 testes
+  no total. Commit local na branch `feat/repro-package`.
+
+- Fase 4, etapa 4G: versão 1.0.0. Num clone limpo com `uv sync --locked`, passaram ruff, os 495 testes
+  (com PostgreSQL), `replay`, `benchmark`, `compare`, `reduce` e `package`. README corrigido nas saídas
+  de `compare` e `replay`. Commits locais na branch `chore/release-1.0.0`.
+
 ## Em andamento
-- Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
-- Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
-  push, mergear e publicar a tag `v0.3.0`.
-- Em aberto: o resultado da Fase 2 (1 de 20) não se repetiu com o mesmo pedido e o mesmo modelo. A
-  causa não foi encontrada. Detalhes em `docs/decisions.md`.
+- Fases 1, 2 e 3 na `main` com as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
+- Fase 4 em commits locais, empilhados até `chore/release-1.0.0`.
+- Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
+  `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 4 (v1.0.0): começar pelas 5 execuções por cenário, que a medição da Fase 3 mostrou serem
-  necessárias. Mostrar o plano e esperar o ok antes de codar.
+- Lucas: push de `chore/release-1.0.0`, merge na `main` com o CI verde e tag `v1.0.0`.
+- Depois: adaptador MCP opcional como v1.1.0 (mostrar o plano e esperar o ok).

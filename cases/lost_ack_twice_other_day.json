@@ -1,0 +1,18 @@
+{
+  "description": "Two lost confirmations on a move to another day.",
+  "request": {
+    "owner": "Elisa",
+    "title": "Hiring",
+    "old_start": "2026-03-12T09:00:00",
+    "new_start": "2026-03-13T09:00:00"
+  },
+  "initial": [
+    {"id": 1, "owner": "Elisa", "title": "Hiring", "start": "2026-03-12T09:00:00", "status": "active"},
+    {"id": 2, "owner": "Fábio", "title": "Hiring", "start": "2026-03-13T09:00:00", "status": "active"}
+  ],
+  "lost_create_acks": 2,
+  "expected": {
+    "naive": ["one_at_new_time", "no_duplicates"],
+    "reconciling": []
+  }
+}
