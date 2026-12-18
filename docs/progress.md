@@ -62,6 +62,11 @@
   relatório de cenários sempre aprovados, nunca aprovados e instáveis (`describe_repeats` em
   `src/traceverdict/report.py`). 304 testes no total. Commit local na branch `feat/repeats`.
 
+- Fase 4, etapa 4B: `compare` usa todas as tentativas de um lote. Novo grupo `unstable` com as
+  contagens (`x 2/5 -> 4/5`). Sempre aprovado na base e alguma falha na candidata conta como regressão.
+  `export` continua recusando lote com repetições. 308 testes. Commit local na branch
+  `feat/compare-repeats`.
+
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
@@ -70,5 +75,5 @@
   causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 4, etapa 4B: `compare` sobre lotes com repetições (taxa por cenário e regra para corrigido e
-  regredido). Depois, 4C: `v1` e `v2` 5 vezes no Qwen3-1.7B. Mostrar o plano e esperar o ok.
+- Fase 4, etapa 4C: `v1` e `v2` 5 vezes no Qwen3-1.7B, num lote, comparados com a regra da 4B.
+  Mostrar o plano e esperar o ok.

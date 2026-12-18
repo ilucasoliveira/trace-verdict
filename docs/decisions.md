@@ -348,6 +348,19 @@
 - Ordem: a fila anda por tentativa primeiro. Um lote interrompido já cobriu todos os cenários pelo menos
   uma vez.
 
-## `compare` e `export` recusam lote com repetições, por enquanto
-- O que: com mais de uma tentativa por cenário, os dois comandos param com erro.
-- Por quê: escolher uma tentativa esconderia as outras, e a comparação por taxa só chega na etapa 4B.
+## `export` recusa lote com repetições
+- O que: com mais de uma tentativa por cenário, o comando para com erro.
+- Por quê: o export grava um arquivo por cenário, e escolher uma tentativa esconderia as outras.
+  Na 4A o `compare` também recusava. A 4B mudou isso.
+
+## Comparação com repetições: uma falha onde a base sempre passou é regressão
+- O que: em cada cenário, cada lado passou sempre, nunca ou às vezes. Nunca para sempre é `fixed`.
+  Sempre para qualquer falha é `regressed`. Sempre para sempre e nunca para nunca seguem como antes.
+  O resto vai para `unstable`, com as contagens dos dois lados. O código de saída é 1 só com `regressed`.
+- Por quê: a falha da candidata é um rastro concreto num cenário que a base nunca falhou. Passar às
+  vezes onde a base nunca passou não é correção. Com uma tentativa, nenhum lado fica instável e o
+  resultado é o mesmo de antes.
+- Alternativa descartada: comparar taxas com teste estatístico (Fisher). Com 5 tentativas o teste
+  quase nunca separa nada, e a regra ficaria difícil de explicar.
+- Limite: a regra é rígida. Uma falha rara que a base também teria, mas não mostrou em N tentativas,
+  bloqueia do mesmo jeito.

@@ -105,8 +105,10 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             parser.error(str(error))
         print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
         # Only the pairs, so both sides paid for the same work.
-        for name, traces in [(args.base, base), (args.candidate, candidate)]:
-            paired = [traces[id] for id in base.keys() & candidate.keys()]
+        for name, runs in [(args.base, base), (args.candidate, candidate)]:
+            paired = [
+                trace for id in base.keys() & candidate.keys() for trace in runs[id]
+            ]
             if any(trace.usage for trace in paired):
                 print(f"  {name} {describe_usage(paired)}")
         return 1 if comparison.regressed else 0
@@ -117,10 +119,13 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         return _run_batch(args.name, args.version, scenarios, args.workers, args.repeat)
     if args.command == "export":
         try:
-            safe = {
-                id: anonymize(trace)
-                for id, trace in _version(args.version, args.batch).items()
-            }
+            runs = _version(args.version, args.batch)
+            # One file per scenario; picking one attempt would hide the others.
+            if any(len(traces) > 1 for traces in runs.values()):
+                raise ValueError(
+                    f"{args.version} has repeated runs in batch {args.batch}"
+                )
+            safe = {id: anonymize(traces[0]) for id, traces in runs.items()}
             if not safe:
                 parser.error(f"no trace of {args.version}")
             args.folder.mkdir(parents=True)  # Never writes over other traces.
@@ -141,21 +146,21 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     return _replay(paths + [path for path in live_paths if path.is_file()])
 
 
-def _version(name: str, batch: str | None) -> dict[str, Trace]:
-    """Load every trace of one version, keyed by scenario."""
+def _version(name: str, batch: str | None) -> dict[str, list[Trace]]:
+    """Load every judged trace of one version, keyed by scenario."""
     if batch:
         with connect() as db:
             runs = results(db, batch, name)
-        # Picking one attempt would hide the others, so repeats are refused.
-        if any(len(traces) > 1 for traces in runs.values()):
-            raise ValueError(f"{name} has repeated runs in batch {batch}")
-        return {id: traces[0] for id, traces in runs.items() if traces[0]}
+        judged = {
+            id: [trace for trace in traces if trace] for id, traces in runs.items()
+        }
+        return {id: traces for id, traces in judged.items() if traces}
     if name in CONTROLS:
         folder, suffix = TRACES, f".{name}.json"
     else:
         folder, suffix = LIVE_TRACES / name, ".json"
     return {
-        path.name.removesuffix(suffix): load_trace(path)
+        path.name.removesuffix(suffix): [load_trace(path)]
         for path in sorted(folder.glob(f"*{suffix}"))
     }
 

@@ -80,12 +80,22 @@ def test_one_attempt_is_reported_as_before(one_case, capsys):
     assert "scenarios:" not in capsys.readouterr().out
 
 
-def test_repeated_batch_is_not_compared_by_one_attempt(capsys):
+def test_repeated_batch_is_compared_on_every_attempt(capsys):
     main(["batch", "first", "naive", "reconciling", "--repeat", "2"])
+    assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
+    output = capsys.readouterr().out
+    assert "fixed: 16 (" in output
+    assert "both passed: 4 (" in output
+    assert "unstable: 0\n" in output
+
+
+def test_repeated_batch_is_not_exported_by_one_attempt(tmp_path, capsys):
+    main(["batch", "first", "naive", "--repeat", "2"])
     with pytest.raises(SystemExit) as error:
-        main(["compare", "naive", "reconciling", "--batch", "first"])
+        main(["export", "naive", str(tmp_path / "out"), "--batch", "first"])
     assert error.value.code == 2
     assert "naive has repeated runs in batch first" in capsys.readouterr().err
+    assert not (tmp_path / "out").exists()
 
 
 # The table as phase 3 left it, before attempts existed.
