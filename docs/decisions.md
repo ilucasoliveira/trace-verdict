@@ -440,3 +440,8 @@
   de qual agente é cada chamada.
 - Limite: matar o processo Python antes de a conexão fechar perde a execução. Conferido no Windows. Fechar a
   conexão ou matar só o `uv` grava o rastro.
+
+## v1.1.0 publica o adaptador MCP
+- O que: o `mcp` sai numa versão própria, depois da v1.0.0.
+- Por quê: é um comando novo que não quebra os anteriores, então sobe o número do meio.
+- Alternativa descartada: mover a v1.0.0 para incluir o adaptador, o que misturaria as duas entregas.
