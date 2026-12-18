@@ -406,3 +406,17 @@
   rastros. Misturar os defeitos ali mudaria o formato do rastro e do replay.
 - Alternativa descartada: adicionar os defeitos a `CONTROLS`. `record`, `batch` e `compare` passariam a
   rodar clientes quebrados de propósito.
+
+## Pacote de reprodução: um zip sem dados pessoais, lido só em memória
+- O que: `package` junta o rastro completo, o rastro reduzido e um relatório num `.zip`. O `replay` aceita
+  esse arquivo e reexecuta os dois rastros.
+- Por quê: o revisor do PR precisa ver a falha acontecer, sem modelo, rede ou PostgreSQL. O relatório
+  sozinho seria só um texto dizendo que falhou.
+- Sempre anonimiza, porque o PR pode ser público. O custo é perder a resposta do agente no pacote.
+- Num lote repetido, leva a primeira execução que falhou e o relatório diz quantas falharam.
+- O zip vem de outra pessoa, então é tratado como dado: só dois nomes fixos são lidos, nada é extraído
+  para o disco, e cada arquivo tem limite de 10 MB contado nos bytes lidos, não no cabeçalho. O texto da
+  resposta é impresso sem caracteres de controle.
+- Alternativa descartada: um comando novo só para reproduzir. O `replay` já faz a comparação.
+- Limite: prova que aquelas chamadas levam àquele veredito, não que um agente as fez. Quem julga é a
+  versão instalada do verificador, por isso a versão vai no relatório.

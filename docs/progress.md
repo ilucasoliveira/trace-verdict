@@ -79,12 +79,16 @@
   clientes com defeito em `agents/defects.py` e 20 cenários novos. Commit local na branch
   `feat/benchmark`.
 
+- Fase 4, etapa 4F: comando `traceverdict package <cenário> <versão> <arquivo.zip> [--batch]`
+  (`src/traceverdict/package.py`), e `replay` aceita o `.zip`. `tests/test_reproduction.py`. 495 testes
+  no total. Commit local na branch `feat/repro-package`.
+
 ## Em andamento
 - Fases 1, 2 e 3 na `main` com as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
-- Fase 4 em commits locais, empilhados até `feat/benchmark`.
+- Fase 4 em commits locais, empilhados até `feat/repro-package`.
 - Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Pacote de reprodução anexável ao PR (pode usar o `reduce`). Mostrar o plano e esperar o ok.
-- Depois: adaptador MCP opcional.
+- Lucas decide: adaptador MCP opcional (mostrar o plano e esperar o ok) ou fechar a v1.0.0 sem ele.
+- Para fechar a v1.0.0: teste em clone limpo, versão 1.0.0, push, merge e tag.

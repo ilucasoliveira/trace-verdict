@@ -74,3 +74,18 @@ def describe_usage(traces: list[Trace]) -> str:
         f"usage: {total / len(passed):.0f} tokens per passed run, failures included; "
         f"p95 latency {p95:.1f} s over {len(passed)} passed runs"
     )
+
+
+def describe_calls(trace: Trace) -> str:
+    """One line per call, as left by reduce."""
+    if not trace.calls:
+        return "  (no calls: the agent never did the task)"
+    lines = []
+    for call in trace.calls:
+        fields = call.model_dump(
+            mode="json", exclude={"tool", "acknowledged"}, exclude_none=True
+        )
+        lines.append(
+            " ".join([f"  {call.tool}", *(f"{k}={v}" for k, v in fields.items())])
+        )
+    return "\n".join(lines)

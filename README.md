@@ -68,6 +68,29 @@ run 1 of 1: FAIL (one_at_new_time, no_duplicates), 5 -> 3 calls
 time. The version can also be a live one, such as `qwen3-1.7b-v2`, and `--batch` reduces every run
 of that scenario in a batch. No model is called.
 
+### Attach a failure to a pull request
+
+`package` writes one failed run to a zip file that a reviewer can replay from a checkout:
+
+```sh
+uv run traceverdict package lost_ack_twice naive failure.zip
+uv run traceverdict replay failure.zip
+```
+
+```
+trace.json (naive): reproduced
+  agent said: removed
+  verdict: FAIL (one_at_new_time, no_duplicates)
+reduced.json (naive): reproduced
+  agent said: removed
+  verdict: FAIL (one_at_new_time, no_duplicates)
+```
+
+The file holds the whole trace, the reduced one and `REPORT.md`, with the calendar before and after
+and the calls that are needed for the failure. Names are replaced and free text is removed. With
+`--batch`, it packs the first failed run and the report says how many failed. A run that passed is
+refused, and so is a file that already exists.
+
 ### HTTP API
 
 With Docker, the API listens on `127.0.0.1:8000`, with interactive docs at `/docs`:
@@ -269,6 +292,8 @@ Run both commands from the repository root.
   The agent's answer is copied from the trace.
 - `reduce` stops when no single call can be removed. A shorter sequence may still exist. It keeps
   the initial calendar and the number of lost confirmations as they were.
+- A package proves that its calls lead to its verdict, not that an agent really made those calls. It
+  is judged by the installed version of the verifier, so a later contract may give another verdict.
 
 ## License
 

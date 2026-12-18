@@ -1,4 +1,4 @@
-"""Command line: record, replay and reduce traces, run a model, compare, benchmark."""
+"""Command line: record, replay, reduce, package, run a model, compare, benchmark."""
 
 import argparse
 import sys
@@ -22,11 +22,13 @@ from traceverdict.manifest import (
     run_next,
     versions_of,
 )
+from traceverdict.package import read_package, write_package
 from traceverdict.reduce import reduce
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
 from traceverdict.report import (
     Outcome,
     classify,
+    describe_calls,
     describe_repeats,
     describe_usage,
     summarize,
@@ -46,7 +48,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands.add_parser("record", help="run every scenario and rewrite its traces")
     commands.add_parser("benchmark", help="run known regressions and controls")
     replay_parser = commands.add_parser("replay", help="replay one scenario's traces")
-    replay_parser.add_argument("scenario_id")
+    replay_parser.add_argument("scenario_id", help="or a .zip made by package")
     live_parser = commands.add_parser("live", help="run a language model and report")
     live_parser.add_argument("scenario_id", nargs="?", help="default: every scenario")
     live_parser.add_argument("--prompt", choices=PROMPTS, default="v1")
@@ -84,6 +86,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     reduce_parser.add_argument("scenario_id")
     reduce_parser.add_argument("version")
     reduce_parser.add_argument("--batch", help="read the runs from this batch")
+    package_parser = commands.add_parser(
+        "package", help="pack a failed run in a zip file to attach to a pull request"
+    )
+    package_parser.add_argument("scenario_id")
+    package_parser.add_argument("version")
+    package_parser.add_argument("file", type=Path, help="a new .zip file")
+    package_parser.add_argument("--batch", help="read the runs from this batch")
     args = parser.parse_args(argv)
 
     if args.command in ("live", "batch"):  # The other commands stay offline.
@@ -150,15 +159,28 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         return 0
     if args.command == "reduce":
         try:
-            runs = _version(args.version, args.batch).get(args.scenario_id)
-            if not runs:
-                raise ValueError(f"no trace of {args.version} for {args.scenario_id}")
+            runs = _runs(args.scenario_id, args.version, args.batch)
             for number, trace in enumerate(runs, start=1):
                 print(f"run {number} of {len(runs)}: {_describe_reduced(trace)}")
         except ValueError as error:
             parser.error(str(error))
         return 0
 
+    if args.command == "package":
+        try:
+            runs = _runs(args.scenario_id, args.version, args.batch)
+            write_package(args.file, args.scenario_id, runs)
+        except (ValueError, OSError) as error:
+            parser.error(str(error))
+        print(f"failed run packaged in {args.file}")
+        return 0
+
+    if args.scenario_id.lower().endswith(".zip"):
+        try:
+            traces = read_package(Path(args.scenario_id))
+        except ValueError as error:
+            parser.error(str(error))
+        return _replay([(f"{name} ({t.version})", t) for name, t in traces.items()])
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
         if not path.is_file():
@@ -166,7 +188,8 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     live_paths = [
         folder / f"{args.scenario_id}.json" for folder in sorted(LIVE_TRACES.glob("*"))
     ]
-    return _replay(paths + [path for path in live_paths if path.is_file()])
+    paths += [path for path in live_paths if path.is_file()]
+    return _replay([(trace.version, trace) for trace in map(load_trace, paths)])
 
 
 def _version(name: str, batch: str | None) -> dict[str, list[Trace]]:
@@ -188,24 +211,21 @@ def _version(name: str, batch: str | None) -> dict[str, list[Trace]]:
     }
 
 
+def _runs(scenario_id: str, version: str, batch: str | None) -> list[Trace]:
+    runs = _version(version, batch).get(scenario_id)
+    if not runs:
+        raise ValueError(f"no trace of {version} for {scenario_id}")
+    return runs
+
+
 def _describe_reduced(trace: Trace) -> str:
     if not trace.violations:
         return "PASS, nothing to reduce"
     reduced = reduce(trace)
-    lines = [
+    return (
         f"FAIL ({', '.join(reduced.violations)}), "
-        f"{len(trace.calls)} -> {len(reduced.calls)} calls"
-    ]
-    for call in reduced.calls:
-        fields = call.model_dump(
-            mode="json", exclude={"tool", "acknowledged"}, exclude_none=True
-        )
-        lines.append(
-            " ".join([f"  {call.tool}", *(f"{k}={v}" for k, v in fields.items())])
-        )
-    if not reduced.calls:
-        lines.append("  (no calls: the agent never did the task)")
-    return "\n".join(lines)
+        f"{len(trace.calls)} -> {len(reduced.calls)} calls\n{describe_calls(reduced)}"
+    )
 
 
 def _trace_path(scenario_id: str, client: str) -> Path:
@@ -301,10 +321,9 @@ def _save(trace: Trace, path: Path) -> None:
     )
 
 
-def _replay(paths: list[Path]) -> int:
+def _replay(traces: list[tuple[str, Trace]]) -> int:
     all_reproduced = True
-    for path in paths:
-        recorded = load_trace(path)
+    for name, recorded in traces:
         with TemporaryDirectory() as folder:
             replayed = replay(recorded, Path(folder) / "calendar.db")
 
@@ -316,7 +335,10 @@ def _replay(paths: list[Path]) -> int:
         all_reproduced = all_reproduced and not different
         outcome = f"DIVERGED in {', '.join(different)}" if different else "reproduced"
         broken = ", ".join(replayed.violations)
-        print(f"{replayed.version}: {outcome}")
-        print(f"  agent said: {replayed.answer or '(gave up without an answer)'}")
+        # A package may come from someone else; its text must not control the terminal.
+        answer = replayed.answer or "(gave up without an answer)"
+        answer = "".join(c if c.isprintable() else " " for c in answer)
+        print(f"{name}: {outcome}")
+        print(f"  agent said: {answer}")
         print(f"  verdict: {f'FAIL ({broken})' if broken else 'PASS'}")
     return 0 if all_reproduced else 1
