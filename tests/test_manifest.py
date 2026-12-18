@@ -11,6 +11,7 @@ from time import monotonic, sleep
 
 import psycopg
 import pytest
+from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from scripted_model import RECONCILES, RETRIES, use_raw
 
 from traceverdict import manifest
@@ -420,6 +421,18 @@ def test_missing_database_is_a_readable_error(monkeypatch, capsys):
     message = capsys.readouterr().err
     assert "manifest database failed" in message
     assert "hush" not in message
+
+
+def test_user_without_permission_is_a_readable_error(monkeypatch, capsys):
+    url = os.environ["TRACEVERDICT_DATABASE_URL"]
+    # A role that every PostgreSQL has: it reads all schemas and creates nothing.
+    options = f"{conninfo_to_dict(url)['options']} -c role=pg_read_all_data"
+    monkeypatch.setenv("TRACEVERDICT_DATABASE_URL", make_conninfo(url, options=options))
+    with pytest.raises(SystemExit) as error:
+        main(["batch", "first", "naive"])
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "manifest database failed: permission denied for schema" in message
 
 
 def test_malformed_database_url_is_not_repeated(monkeypatch, capsys):

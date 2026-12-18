@@ -10,6 +10,7 @@ from threading import Event
 from typing import NoReturn
 
 import psycopg
+from psycopg.errors import InsufficientPrivilege
 
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
 from traceverdict.benchmark import run_benchmark
@@ -120,7 +121,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         configure()
     try:
         return _run(parser, args)
-    except psycopg.OperationalError as error:
+    # Not every psycopg.Error: the others would be a defect in this code.
+    except (psycopg.OperationalError, InsufficientPrivilege) as error:
         parser.error(f"manifest database failed: {error}")
     except (InvalidFile, OSError) as error:
         parser.error(str(error))
