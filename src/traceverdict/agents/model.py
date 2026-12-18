@@ -126,14 +126,14 @@ def model_reschedule(
             return message.content
         messages.append(message.model_dump(exclude_none=True))
         for call in message.tool_calls:
-            result = _use_tool(calendar, call.function)
+            result = use_tool(calendar, call.function)
             messages.append(
                 {"role": "tool", "tool_call_id": call.id, "content": result}
             )
     return None
 
 
-def _use_tool(calendar: Calendar, function: Function) -> str:
+def use_tool(calendar: Calendar, function: Function) -> str:
     """Run one tool; its errors go back to the model, which decides what to do."""
     if function.name not in TOOLS:
         return f"error: unknown tool {function.name}"

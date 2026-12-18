@@ -425,3 +425,18 @@
 - O que: a v1.0.0 fecha a Fase 4 sem o adaptador MCP, que fica para uma possível v1.1.0.
 - Por quê: ele é opcional no plano, traz uma dependência nova e não muda o que o verificador prova.
 - Alternativa descartada: fazer o adaptador antes, o que atrasaria a publicação do que já está pronto.
+
+## Adaptador MCP: o veredito sai quando o agente desconecta
+- O que: `traceverdict mcp <cenário>` serve `list`, `create` e `cancel` por stdio. Quando a conexão fecha,
+  o verificador lê o banco e o rastro vai para `traces/live/mcp/`.
+- Por quê: o MCP não avisa que a tarefa acabou. O fim da conexão é o único sinal que todo cliente dá.
+- As ferramentas são as mesmas do agente com modelo (`TOOLS` e `use_tool`), inclusive os textos de erro.
+  Por isso o servidor usa a API de baixo nível do SDK. A de alto nível geraria outros esquemas.
+- `mcp` é um tipo de cliente só do rastro (`Recorded`). `record`, `batch` e a API HTTP não o aceitam, porque
+  não há como o harness iniciar um agente externo.
+- Conexão sem nenhuma chamada não grava nada: os clientes também conectam só para listar as ferramentas.
+- O veredito vai para o stderr, porque o stdout carrega o protocolo.
+- Alternativa descartada: servidor por HTTP, que teria várias conexões ao mesmo tempo e exigiria decidir
+  de qual agente é cada chamada.
+- Limite: matar o processo Python antes de a conexão fechar perde a execução. Conferido no Windows. Fechar a
+  conexão ou matar só o `uv` grava o rastro.

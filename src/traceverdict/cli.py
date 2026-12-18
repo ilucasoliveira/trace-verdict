@@ -52,6 +52,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     live_parser = commands.add_parser("live", help="run a language model and report")
     live_parser.add_argument("scenario_id", nargs="?", help="default: every scenario")
     live_parser.add_argument("--prompt", choices=PROMPTS, default="v1")
+    mcp_parser = commands.add_parser(
+        "mcp", help="offer one scenario to an outside agent over MCP and judge it"
+    )
+    mcp_parser.add_argument("scenario_id")
     compare_parser = commands.add_parser(
         "compare", help="pair two versions by scenario; exit 1 on a regression"
     )
@@ -118,6 +122,11 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         if not cases:
             parser.error(f"no scenario to run in {CASES}")
         return _run_live(cases, args.prompt)
+    if args.command == "mcp":
+        cases = {path.stem: path for path in CASES.glob("*.json")}
+        if args.scenario_id not in cases:
+            parser.error(f"no scenario {args.scenario_id} in {CASES}")
+        return _run_mcp(cases[args.scenario_id])
     if args.command == "compare":
         try:
             base = _version(args.base, args.batch)
@@ -271,6 +280,25 @@ def _run_live(cases: list[Path], prompt: str) -> int:
     return 1 if Outcome.INFRASTRUCTURE_ERROR in outcomes else 0
 
 
+def _run_mcp(case: Path) -> int:
+    # Imported here because it doubles the start time of the other commands.
+    from traceverdict.mcp_server import serve
+
+    with TemporaryDirectory() as temporary:
+        trace = serve(load(case), Path(temporary) / "calendar.db")
+    # Only stderr is free: stdout carries the protocol.
+    if not trace.calls:
+        # Clients also connect just to list the tools, which is not a run.
+        print("no tool was called, nothing saved", file=sys.stderr)
+        return 1
+    folder = LIVE_TRACES / trace.version
+    folder.mkdir(parents=True, exist_ok=True)
+    _save(trace, folder / case.name)
+    broken = ", ".join(trace.violations)
+    print(f"verdict: {f'FAIL ({broken})' if broken else 'PASS'}", file=sys.stderr)
+    return 0
+
+
 def _work(name: str, stop: Event) -> None:
     with connect() as db:
         while not stop.is_set() and (line := run_next(db, name)):
@@ -336,7 +364,11 @@ def _replay(traces: list[tuple[str, Trace]]) -> int:
         outcome = f"DIVERGED in {', '.join(different)}" if different else "reproduced"
         broken = ", ".join(replayed.violations)
         # A package may come from someone else; its text must not control the terminal.
-        answer = replayed.answer or "(gave up without an answer)"
+        answer = replayed.answer or (
+            "(not sent over MCP)"
+            if replayed.client == "mcp"
+            else "(gave up without an answer)"
+        )
         answer = "".join(c if c.isprintable() else " " for c in answer)
         print(f"{name}: {outcome}")
         print(f"  agent said: {answer}")

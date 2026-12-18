@@ -87,12 +87,17 @@
   (com PostgreSQL), `replay`, `benchmark`, `compare`, `reduce` e `package`. README corrigido nas saídas
   de `compare` e `replay`. Commits locais na branch `chore/release-1.0.0`.
 
+- Adaptador MCP, etapa 4H: comando `traceverdict mcp <cenário>` (`src/traceverdict/mcp_server.py`), para um
+  agente externo usar a agenda e ser julgado ao desconectar. `tests/test_mcp.py`. 500 testes no total.
+  Conferido com o MCP Inspector no modo `--cli`. Commit local na branch `feat/mcp-adapter`.
+
 ## Em andamento
 - Fases 1, 2 e 3 na `main` com as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
-- Fase 4 em commits locais, empilhados até `chore/release-1.0.0`.
+- Fase 4 em commits locais, empilhados até `chore/release-1.0.0`. A `feat/mcp-adapter` sai dela.
 - Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
 - Lucas: push de `chore/release-1.0.0`, merge na `main` com o CI verde e tag `v1.0.0`.
-- Depois: adaptador MCP opcional como v1.1.0 (mostrar o plano e esperar o ok).
+- Lucas: testar o `mcp` na tela do Inspector.
+- Depois: etapa 4I, versão 1.1.0 com o adaptador MCP.
