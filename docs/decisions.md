@@ -519,7 +519,16 @@
 - Alternativa descartada: tentar de novo depois do erro. São três erros diferentes para reconhecer.
 
 ## v1.1.1 publica as correções da auditoria
-- O que: a versão sobe só o último número e traz as correções dos itens de `docs/audit.md`.
+- O que: a versão sobe só o último número e traz as correções dos itens de `docs/audit.md` e de
+  `docs/audit-v1.1.1.md`. A segunda auditoria terminou antes da tag, então não precisou de outra versão.
 - Por quê: nenhum comando novo. O que mudou foi recusar entradas que antes davam resultado errado ou traceback.
 - Limite: quem dependia de uma dessas entradas passa a receber erro, como um campo desconhecido em `POST /runs`.
 - Alternativa descartada: v1.2.0, que sugeriria uma função nova.
+
+## Lote com um cenário que a versão atual recusa para com código 2
+- O que: ao ler do PostgreSQL um cenário ou rastro que não passa mais na validação, o `batch` diz qual é e pede
+  um nome de lote novo.
+- Por quê: a 1.1.1 recusa cenários contraditórios que a 1.1.0 aceitava e gravava.
+- Alternativa descartada: marcar só essa execução como erro e seguir. Erro no lote quer dizer falha de
+  infraestrutura, que é tentada de novo, e esta nunca passaria.
+- Limite: um lote assim não termina. Os cenários bons precisam rodar de novo no lote novo.

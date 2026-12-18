@@ -152,6 +152,19 @@
 - Versão 1.1.1 com as correções da auditoria, e o relatório dela em `docs/audit.md`. Commit local na branch
   `chore/release-1.1.1`, criada a partir de `docs/readme-facts`.
 
+- Segunda auditoria, sobre a 1.1.1: nada crítico, alto ou médio, e 8 itens baixos. Relatório em
+  `docs/audit-v1.1.1.md`. Um commit local por branch, cada uma criada a partir da anterior, começando em
+  `chore/release-1.1.1`. 578 testes no total, com PostgreSQL.
+  - `fix/null-byte-in-error` (N1): um byte nulo na resposta do servidor do modelo não para mais o lote.
+  - `fix/printable-server-error` (N3): a mensagem do servidor não controla mais o terminal no `live`.
+  - `fix/refused-scenario-in-batch` (N2): lote antigo com cenário hoje recusado sai com código 2 e explica.
+  - `fix/benchmark-empty-or-unknown` (N4): arquivo sem pares ou cliente desconhecido sai com código 2.
+  - `fix/uneven-attempts` (N5): `compare --batch` lista os cenários com números diferentes de tentativas.
+  - `fix/database-permission` (N6): usuário do banco sem permissão recebe a mensagem, com código 2.
+  - `docs/reduce-time-limit` (N7): o tempo do `reduce` em execuções longas virou limite documentado.
+  - `test/minor-rules` (N8): testes para 8 das 9 regras, e limite de 15 minutos no CI.
+  - `docs/second-audit-done`: fecha a segunda auditoria. Contém todas as anteriores.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -159,8 +172,8 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- O Lucas revisa, faz o push de `chore/release-1.1.1`, junta na `main` e publica a tag `v1.1.1`. A branch
-  contém todos os commits da auditoria, desde o item A2.
+- O Lucas revisa, faz o push de `docs/second-audit-done`, junta na `main` e publica a tag `v1.1.1`. A branch
+  contém a versão 1.1.1 e todos os commits das duas auditorias, desde o item A2.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
