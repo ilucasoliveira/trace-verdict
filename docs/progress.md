@@ -100,4 +100,6 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Lucas: testar o `mcp` na tela do Inspector.
+- Nenhuma etapa planejada. O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
+  repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
+  deu `PASS`.
