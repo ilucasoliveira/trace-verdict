@@ -3,6 +3,7 @@
 from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import Literal
 
 from pydantic import BaseModel
 
@@ -20,7 +21,7 @@ RUNS = 5
 
 class Pair(BaseModel):
     case: str
-    client: str
+    client: Literal[*CLIENTS]
     expected: list[Invariant]  # Written by hand, never copied from a run.
 
 
@@ -46,6 +47,8 @@ def run_benchmark() -> tuple[str, bool]:
     """Return the report and whether every pair behaved as written."""
     regressions = load_pairs(BENCHMARK / "regressions.json")
     controls = load_pairs(BENCHMARK / "controls.json")
+    if not regressions or not controls:
+        raise InvalidFile(f"{BENCHMARK}: each file needs at least one pair")
     # A regression without violations would pass as a control and never be missed.
     if not all(p.expected for p in regressions) or any(p.expected for p in controls):
         raise InvalidFile(

@@ -76,6 +76,27 @@ def test_pair_in_the_wrong_file_is_refused(use_pairs, capsys, regression, contro
     assert "every regression needs expected violations" in capsys.readouterr().err
 
 
+@pytest.mark.parametrize("empty", ["regressions", "controls"])
+def test_file_without_pairs_is_refused(use_pairs, capsys, empty):
+    """Nothing missed out of nothing is not a pass."""
+    use_pairs(("naive", ["no_duplicates"]), ("reconciling", []))
+    Path("benchmark", f"{empty}.json").write_text("[]", encoding="utf-8")
+    with pytest.raises(SystemExit) as error:
+        main(["benchmark"])
+    assert error.value.code == 2
+    assert "needs at least one pair" in capsys.readouterr().err
+
+
+def test_unknown_client_is_refused(use_pairs, capsys):
+    use_pairs(("nope", ["no_duplicates"]), ("reconciling", []))
+    with pytest.raises(SystemExit) as error:
+        main(["benchmark"])
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "regressions.json" in message
+    assert "nope" in message
+
+
 def test_failure_for_another_reason_is_a_miss(use_pairs, capsys):
     use_pairs(("naive", ["none_at_old_time"]), ("reconciling", []))
     assert main(["benchmark"]) == 1
