@@ -425,6 +425,8 @@
 - Limite: o resultado é mínimo só no sentido de que nenhuma chamada pode sair sozinha. Os ids criados
   mudam quando um `create` sai, então um `cancel` gravado pode passar a apontar para outra reserva. A
   reexecução julga o que de fato aconteceu.
+- Limite de tempo: dobrar as chamadas quadruplica o tempo. `package` levou 7 s com 50 chamadas e 106 s com
+  200. Os rastros gravados têm até 5. Se um agente em laço pelo MCP chegar a centenas, vale rever o ddmin.
 - Fora: reduzir a agenda inicial e o número de confirmações perdidas. O segundo muda a reação do agente,
   então exigiria rodá-lo de novo.
 

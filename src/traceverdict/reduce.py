@@ -24,6 +24,8 @@ def reduce(trace: Trace) -> Trace:
         if _reason(smallest) != _reason(trace):
             raise ValueError("the recorded verdict is not reproduced")
 
+        # shortcut: time grows with the square of the calls (200 took 106 s), drop
+        # blocks of calls first if real runs reach the hundreds.
         index = 0
         while index < len(smallest.calls):
             calls = smallest.calls

@@ -320,7 +320,9 @@ Run both commands from the repository root.
   outside agent is recorded as the version `mcp`. If the server process is killed before the agent
   disconnects, nothing is saved and the previous trace stays.
 - `reduce` stops when no single call can be removed. A shorter sequence may still exist. It keeps
-  the initial calendar and the number of lost confirmations as they were.
+  the initial calendar and the number of lost confirmations as they were. Its time grows with the
+  square of the number of calls, and `package` uses it too: 50 repeated calls took 7 seconds and 200
+  took 106. The recorded runs have at most 5.
 - A package proves that its calls lead to its verdict, not that an agent really made those calls. It
   is judged by the installed version of the verifier, so a later contract may give another verdict.
 
