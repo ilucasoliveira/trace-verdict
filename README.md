@@ -124,6 +124,25 @@ uv run traceverdict live --prompt v2     # the other version of the system promp
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
 `TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`.
 
+### An outside agent over MCP
+
+`mcp` offers the calendar of one scenario to any agent that speaks the
+[Model Context Protocol](https://modelcontextprotocol.io) over stdio. The tools, descriptions and
+errors are the ones the local model gets. To call them by hand, use the MCP Inspector (needs Node.js):
+
+```sh
+npx @modelcontextprotocol/inspector uv run traceverdict mcp lost_ack_once
+```
+
+For an agent, configure the command `uv` with the arguments
+`run --directory <path to this repository> traceverdict mcp lost_ack_once`, then ask it for the change
+in the `request` of `cases/lost_ack_once.json`.
+
+The run ends when the agent disconnects. The verifier then reads the database and the trace is saved
+in `traces/live/mcp/`, so `replay`, `compare`, `reduce` and `package` accept the version `mcp`. Each
+connection starts from a fresh calendar and replaces the previous trace of that scenario. A connection
+that calls no tool saves nothing.
+
 ## Known regressions and controls
 
 ```sh
@@ -291,6 +310,9 @@ Run both commands from the repository root.
 - The calendar is a SQLite simulator, not a real calendar service.
 - `replay` does not run the client, so it cannot tell whether a changed client fixed a bug.
   The agent's answer is copied from the trace.
+- Over MCP, the harness sees only the tool calls, not the agent's answer, model or token use. Every
+  outside agent is recorded as the version `mcp`. If the server process is killed before the agent
+  disconnects, nothing is saved and the previous trace stays.
 - `reduce` stops when no single call can be removed. A shorter sequence may still exist. It keeps
   the initial calendar and the number of lost confirmations as they were.
 - A package proves that its calls lead to its verdict, not that an agent really made those calls. It

@@ -37,6 +37,8 @@ class CancelCall(BaseModel):
     id: int
 
 
+# An outside agent connects over MCP, so it can be recorded but not started.
+Recorded = Client | Literal["mcp"]
 Call = Annotated[ListCall | CreateCall | CancelCall, Field(discriminator="tool")]
 
 
@@ -46,7 +48,7 @@ class Usage(Tokens):
 
 class Trace(BaseModel):
     scenario: Scenario
-    client: Client
+    client: Recorded
     # Only set when the client is a language model.
     model: str | None = None
     prompt: str | None = None
@@ -91,7 +93,7 @@ class RecordingCalendar(Calendar):
             super().cancel(id)
 
 
-def version_name(client: Client, model: str | None, prompt: str | None) -> str:
+def version_name(client: Recorded, model: str | None, prompt: str | None) -> str:
     """Name one version of an agent; it is also the folder of its live traces."""
     if model is None:
         return client
@@ -112,12 +114,12 @@ def record(
     """Run one client on a new calendar at path and judge the saved state."""
     act = partial(CLIENTS[client], **dict(scenario.request))
     if client != "model":
-        return _run(scenario, client, act, path)
+        return run_and_judge(scenario, client, act, path)
 
     version = {"model": model or model_name(), "prompt": prompt}
     usage = Usage()
     started = perf_counter()
-    trace = _run(
+    trace = run_and_judge(
         scenario, client, partial(act, **version, tokens=usage), path, **version
     )
     usage.seconds = round(perf_counter() - started, 3)
@@ -142,7 +144,7 @@ def replay(trace: Trace, path: Path) -> Trace:
                 pass  # The recorded calls already show how the client reacted.
         return trace.answer
 
-    return _run(
+    return run_and_judge(
         trace.scenario,
         trace.client,
         repeat_calls,
@@ -153,15 +155,16 @@ def replay(trace: Trace, path: Path) -> Trace:
     )
 
 
-def _run(
+def run_and_judge(
     scenario: Scenario,
-    client: Client,
+    client: Recorded,
     act: Callable[[Calendar], str | None],
     path: Path,
     model: str | None = None,
     prompt: str | None = None,
     usage: Usage | None = None,
 ) -> Trace:
+    """Let act use a new calendar, then build the trace from the saved state."""
     name = version_name(client, model, prompt)
     with (
         span("run", **{"traceverdict.version": name}) as current,
