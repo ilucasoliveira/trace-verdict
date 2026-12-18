@@ -34,7 +34,9 @@
 - O que: `create` aceita uma chave opcional. Chave repetida devolve a reserva já gravada.
 - Por quê: o banco decide de forma atômica, sem intervalo entre consultar e inserir.
 - Alternativa descartada: consultar se a chave existe e depois inserir.
-- Limite: repetir a chave com outros dados devolve a reserva antiga, sem erro.
+- Repetir a chave com outro dono, título ou horário dá `KeyReused`, e nada é gravado. Antes, o simulador
+  devolvia a reserva de outra pessoa como se fosse a pedida.
+- Limite: se a reserva foi cancelada depois, a chave devolve a reserva cancelada, e nada fica ativo.
 
 ## Cliente correto reconcilia consultando o estado
 - O que: quando a confirmação se perde, ele lista a agenda e procura uma reserva nova com o

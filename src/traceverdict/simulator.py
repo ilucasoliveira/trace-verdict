@@ -23,6 +23,10 @@ class AcknowledgementLost(Exception):
     """The caller got no confirmation; the booking may have been saved."""
 
 
+class KeyReused(Exception):
+    """The key already belongs to a booking with other data; nothing was saved."""
+
+
 class Calendar:
     def __init__(self, path: Path, lost_create_acks: int = 0):
         self._lost_create_acks = lost_create_acks
@@ -49,7 +53,10 @@ class Calendar:
     def create(
         self, owner: str, title: str, start: datetime, key: str | None = None
     ) -> Booking:
-        """Save a booking; a key that was already used returns the saved one."""
+        """Save a booking; a key that was already used returns the saved one.
+
+        The saved booking is returned even if it was cancelled since.
+        """
         with self._db:
             cursor = self._db.execute(
                 "INSERT INTO bookings (owner, title, start, operation_key) "
@@ -57,16 +64,19 @@ class Calendar:
                 (owner, title, start.isoformat(), key),
             )
 
-        # The commit already happened, so the booking survives this error.
-        if self._lost_create_acks > 0:
-            self._lost_create_acks -= 1
-            raise AcknowledgementLost("no confirmation received")
-
         if cursor.rowcount == 1:
             query, value = f"{SELECT} WHERE id = ?", cursor.lastrowid
         else:
             query, value = f"{SELECT} WHERE operation_key = ?", key
-        return Booking(**self._db.execute(query, (value,)).fetchone())
+        booking = Booking(**self._db.execute(query, (value,)).fetchone())
+        if (booking.owner, booking.title, booking.start) != (owner, title, start):
+            raise KeyReused(f"key {key} was used for another booking")
+
+        # The commit already happened, so the booking survives this error.
+        if self._lost_create_acks > 0:
+            self._lost_create_acks -= 1
+            raise AcknowledgementLost("no confirmation received")
+        return booking
 
     def cancel(self, id: int) -> None:
         with self._db:

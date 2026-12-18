@@ -4,7 +4,7 @@ from datetime import datetime
 
 import pytest
 
-from traceverdict.simulator import AcknowledgementLost, Calendar
+from traceverdict.simulator import AcknowledgementLost, Calendar, KeyReused
 
 NINE = datetime(2026, 1, 5, 9)
 ELEVEN = datetime(2026, 1, 5, 11)
@@ -60,6 +60,23 @@ def test_retry_with_same_key_keeps_one_booking(tmp_path):
 
         assert (retried.owner, retried.start) == ("Ana", ELEVEN)
         assert [b.owner for b in calendar.list()] == ["Ana", "Beto"]
+
+
+@pytest.mark.parametrize(
+    "other",
+    [
+        ("Beto", "Planning", ELEVEN),
+        ("Ana", "Budget", ELEVEN),
+        ("Ana", "Planning", NINE),
+    ],
+    ids=["owner", "title", "start"],
+)
+def test_key_of_another_booking_is_refused(tmp_path, other):
+    with closing(Calendar(tmp_path / "calendar.db")) as calendar:
+        saved = calendar.create("Ana", "Planning", ELEVEN, key="move-ana")
+        with pytest.raises(KeyReused):
+            calendar.create(*other, key="move-ana")
+        assert calendar.list() == [saved]
 
 
 def test_cancel_unknown_booking_fails(tmp_path):

@@ -8,8 +8,10 @@ import pytest
 
 from traceverdict.cli import main
 from traceverdict.contract import Invariant
-from traceverdict.replay import load_trace, replay
-from traceverdict.scenario import InvalidFile
+from traceverdict.export import anonymize
+from traceverdict.replay import load_trace, replay, run_and_judge
+from traceverdict.scenario import InvalidFile, load
+from traceverdict.simulator import AcknowledgementLost, KeyReused
 
 ROOT = Path(__file__).parent.parent
 TRACES = sorted((ROOT / "traces").glob("*.json"))
@@ -44,6 +46,27 @@ def test_verdict_comes_from_the_calls_not_from_the_client(tmp_path):
     assert tools == ["list", "create", "create", "cancel"]
     del trace.calls[2]
     assert replay(trace, tmp_path / "edited.db").violations == []
+
+
+def test_keys_are_recorded_replayed_and_anonymized(tmp_path):
+    scenario = load(ROOT / "cases" / "lost_ack_once.json")
+    request = scenario.request
+    new = (request.owner, request.title, request.new_start)
+
+    def act(calendar):
+        with pytest.raises(AcknowledgementLost):
+            calendar.create(*new, key="move-ana")
+        calendar.create(*new, key="move-ana")
+        with pytest.raises(KeyReused):
+            calendar.create("Beto", *new[1:], key="move-ana")
+        calendar.cancel(1)
+
+    trace = run_and_judge(scenario, "reconciling", act, tmp_path / "run.db")
+    assert trace.violations == []  # Without the key, the retry is a duplicate.
+    assert [call.key for call in trace.calls[:3]] == ["move-ana"] * 3
+    assert replay(trace, tmp_path / "replay.db") == trace
+    # anonymize also replays its copy, so the key has to work there too.
+    assert [call.key for call in anonymize(trace).calls[:3]] == ["key-1"] * 3
 
 
 def test_unknown_tool_is_rejected(tmp_path):

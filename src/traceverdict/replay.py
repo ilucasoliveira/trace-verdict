@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, NonNegativeFloat
 from traceverdict.agents.model import Tokens, model_name
 from traceverdict.contract import Booking, Invariant
 from traceverdict.scenario import CLIENTS, Client, Scenario, read_json
-from traceverdict.simulator import AcknowledgementLost, Calendar
+from traceverdict.simulator import AcknowledgementLost, Calendar, KeyReused
 from traceverdict.telemetry import span
 from traceverdict.verifier import read_state, verify
 
@@ -147,7 +147,7 @@ def replay(trace: Trace, path: Path) -> Trace:
                         calendar.create(call.owner, call.title, call.start, call.key)
                     case CancelCall():
                         calendar.cancel(call.id)
-            except (AcknowledgementLost, LookupError, OverflowError):
+            except (AcknowledgementLost, KeyReused, LookupError, OverflowError):
                 pass  # The recorded calls already show how the client reacted.
         return trace.answer
 
