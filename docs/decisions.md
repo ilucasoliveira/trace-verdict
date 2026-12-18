@@ -459,8 +459,15 @@
 - Sempre anonimiza, porque o PR pode ser público. O custo é perder a resposta do agente no pacote.
 - Num lote repetido, leva a primeira execução que falhou e o relatório diz quantas falharam.
 - O zip vem de outra pessoa, então é tratado como dado: só dois nomes fixos são lidos, nada é extraído
-  para o disco, e cada arquivo tem limite de 10 MB contado nos bytes lidos, não no cabeçalho. O texto da
+  para o disco, e cada arquivo tem limite de 1 MB contado nos bytes lidos, não no cabeçalho. O texto da
   resposta é impresso sem caracteres de controle.
+- Cada rastro do zip tem no máximo 100 reservas iniciais e 1.000 chamadas, porque o tempo do replay cresce
+  com uma vezes a outra. Nesses limites, o pior caso medido levou cerca de 6 s por rastro. Os gravados têm
+  até 4 reservas e 5 chamadas. O `package` usa os mesmos limites, para não criar um zip que o `replay` recusa.
+- Alternativa descartada para os limites: interromper o replay por tempo. O mesmo zip passaria numa máquina e
+  falharia em outra.
+- Id repetido ou fora de 64 bits é recusado em `Scenario`, e não só no zip: o SQLite não consegue gravar
+  esse calendário, venha ele de onde vier.
 - Alternativa descartada: um comando novo só para reproduzir. O `replay` já faz a comparação.
 - Limite: prova que aquelas chamadas levam àquele veredito, não que um agente as fez. Quem julga é a
   versão instalada do verificador, por isso a versão vai no relatório.

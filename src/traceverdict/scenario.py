@@ -37,6 +37,15 @@ class Scenario(BaseModel):
             raise ValueError(f"expected 1 original meeting, found {len(originals)}")
         return self
 
+    @model_validator(mode="after")
+    def _has_ids_the_calendar_can_save(self) -> Self:
+        ids = {b.id for b in self.initial}
+        if len(ids) != len(self.initial):
+            raise ValueError("two bookings have the same id")
+        if not all(-(2**63) <= id < 2**63 for id in ids):  # SQLite's integer range.
+            raise ValueError("a booking id does not fit in 64 bits")
+        return self
+
 
 def load(path: Path) -> Scenario:
     # Forbid extras so a misspelled field fails instead of falling back to a default.

@@ -7,7 +7,7 @@ import pytest
 from traceverdict import package
 from traceverdict.cli import main
 from traceverdict.package import read_package, write_package
-from traceverdict.replay import load_trace
+from traceverdict.replay import ListCall, load_trace
 
 ROOT = Path(__file__).parent.parent
 TRACES = ROOT / "traces"
@@ -140,6 +140,50 @@ def test_cli_rejects_a_broken_package(files, tmp_path, monkeypatch, capsys):
 
     monkeypatch.setattr(package, "MAX_BYTES", 100)
     assert "larger than 100" in rejected(["replay", pack(path, files)], capsys)
+
+
+def big_trace(bookings, calls):
+    trace = load_trace(FAILED)
+    other = trace.scenario.initial[1]
+    missing = range(bookings - len(trace.scenario.initial))
+    trace.scenario.initial += [
+        other.model_copy(update={"id": 100 + i}) for i in missing
+    ]
+    trace.calls += [ListCall()] * (calls - len(trace.calls))
+    return trace
+
+
+def test_package_at_the_limits_is_read(files, tmp_path):
+    trace = big_trace(100, 1_000)
+    text = trace.model_dump_json()
+    path = pack(tmp_path / "big.zip", files | {"trace.json": text})
+    assert read_package(Path(path))["trace.json"] == trace
+
+
+@pytest.mark.parametrize(
+    ("bookings", "calls", "message"),
+    [(101, 5, "more than 100 bookings"), (2, 1_001, "more than 1000 calls")],
+)
+def test_trace_too_long_to_replay_is_refused(
+    files, tmp_path, capsys, bookings, calls, message
+):
+    trace = big_trace(bookings, calls)
+    for name in ("trace.json", "reduced.json"):
+        path = pack(tmp_path / "big.zip", files | {name: trace.model_dump_json()})
+        assert message in rejected(["replay", path], capsys)
+
+    new = tmp_path / "new.zip"
+    with pytest.raises(ValueError, match=message):
+        write_package(new, "lost_ack_twice", [trace])
+    assert not new.exists()
+
+
+def test_package_with_a_repeated_id_is_refused(files, tmp_path, capsys):
+    trace = load_trace(FAILED)
+    trace.scenario.initial[1].id = trace.scenario.initial[0].id
+    text = trace.model_dump_json()
+    path = pack(tmp_path / "repeated.zip", files | {"trace.json": text})
+    assert "same id" in rejected(["replay", path], capsys)
 
 
 def test_text_of_a_package_cannot_control_the_terminal(files, tmp_path, capsys):

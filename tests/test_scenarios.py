@@ -35,6 +35,28 @@ def test_scenario_needs_exactly_one_original(data, tmp_path, count):
         load(path)
 
 
+@pytest.mark.parametrize(
+    ("id", "message"),
+    [(1, "same id"), (2**63, "64 bits"), (-(2**63) - 1, "64 bits")],
+)
+def test_id_the_calendar_cannot_save_is_rejected(data, tmp_path, id, message):
+    assert data["initial"][0]["id"] == 1
+    data["initial"][1]["id"] = id
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    with pytest.raises(ValidationError, match=message):
+        load(path)
+
+
+@pytest.mark.parametrize("id", [2**63 - 1, -(2**63)])
+def test_largest_and_smallest_ids_can_be_saved(data, tmp_path, id):
+    data["initial"][1]["id"] = id
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
+    trace = record(load(path), "reconciling", tmp_path / "calendar.db")
+    assert id in [booking.id for booking in trace.final]
+
+
 def test_misspelled_field_is_rejected(data, tmp_path):
     data["initial"][0]["statuss"] = "active"
     path = tmp_path / "case.json"

@@ -126,6 +126,14 @@
   criada a partir de `fix/reduce-keeps-reason`.
   - Ficaram sem teste as "outras 10" da auditoria, de efeito menor, menos o nome do modelo enviado.
 
+- Auditoria, item M6: um `.zip` pequeno não trava nem derruba mais o `replay`. Cada rastro do pacote tem no
+  máximo 100 reservas iniciais, 1.000 chamadas e 1 MB, e o `package` respeita as mesmas quantidades. `Scenario`
+  recusa ids repetidos ou fora de 64 bits. Nove casos novos em `tests/test_scenarios.py` e
+  `tests/test_reproduction.py`. 537 testes no total. Commit local na branch `fix/package-limits`, criada a
+  partir de `test/central-rules`.
+  - Achado novo, sem correção: o nome de um campo desconhecido no zip chega à mensagem de erro com caracteres
+    de controle. É o mesmo problema do item B7, então cabe corrigir junto.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -133,10 +141,10 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria, item M6: um pacote `.zip` pequeno pode travar o `replay` por horas ou derrubá-lo. Falta o plano
-  e o "ok" do Lucas.
-  - Ler primeiro: a seção M6 de `docs/audit.md` (arquivo local, fora do git).
-  - Criar a branch nova a partir de `test/central-rules`, que já contém os itens A2, A1 e M1 a M5.
+- Auditoria: os itens altos e médios terminaram. Faltam os baixos, na seção "Baixo" de `docs/audit.md`
+  (arquivo local, fora do git). Sugestão: começar pelo B7 junto com o achado novo do M6. Falta o plano e o
+  "ok" do Lucas.
+  - Criar a branch nova a partir de `fix/package-limits`, que já contém os itens A2, A1 e M1 a M6.
   - Os números de linha da auditoria são do commit `f89d80f` e podem ter mudado.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga

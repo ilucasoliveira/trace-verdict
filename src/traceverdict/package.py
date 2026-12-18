@@ -12,7 +12,11 @@ from traceverdict.replay import Trace
 from traceverdict.report import describe_calls
 
 TRACE, REDUCED = "trace.json", "reduced.json"
-MAX_BYTES = 10_000_000  # Of one unpacked trace; recorded ones have a few kilobytes.
+# Limits of one trace. Replay time grows with bookings times calls, so a small file
+# could take hours. Recorded traces have a few kilobytes, bookings and calls.
+MAX_BYTES = 1_000_000
+MAX_BOOKINGS = 100
+MAX_CALLS = 1_000
 
 
 def write_package(path: Path, scenario_id: str, runs: list[Trace]) -> None:
@@ -22,6 +26,7 @@ def write_package(path: Path, scenario_id: str, runs: list[Trace]) -> None:
     failed = [trace for trace in runs if trace.violations]
     if not failed:
         raise ValueError(f"no failed run of {scenario_id} to package")
+    _check_size(failed[0])  # Never write a package that replay would refuse.
     trace = anonymize(failed[0])
     reduced = reduce(trace)
     failures = f"{len(failed)} of {len(runs)}"
@@ -52,7 +57,16 @@ def _read(package: ZipFile, name: str) -> Trace:
         content = file.read(MAX_BYTES + 1)  # The size in the header may be false.
     if len(content) > MAX_BYTES:
         raise ValueError(f"{name} is larger than {MAX_BYTES} bytes")
-    return Trace.model_validate_json(content, extra="forbid")
+    trace = Trace.model_validate_json(content, extra="forbid")
+    _check_size(trace)
+    return trace
+
+
+def _check_size(trace: Trace) -> None:
+    if len(trace.scenario.initial) > MAX_BOOKINGS:
+        raise ValueError(f"the trace starts with more than {MAX_BOOKINGS} bookings")
+    if len(trace.calls) > MAX_CALLS:
+        raise ValueError(f"the trace has more than {MAX_CALLS} calls")
 
 
 def _report(
