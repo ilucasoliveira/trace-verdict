@@ -326,6 +326,32 @@ def test_edited_scenario_is_not_added_to_a_batch(model_server, one_case, capsys,
     assert main(["batch", "second", "naive"]) == 0
 
 
+@pytest.mark.parametrize(
+    ("replies", "more"),
+    [([(500, {})], []), ([(500, {})], ["--repeat", "2"]), ([*RECONCILES], [])],
+    ids=["pending", "repeat", "done"],
+)
+def test_batch_with_a_scenario_refused_since_then_is_a_readable_error(
+    model_server, one_case, capsys, replies, more
+):
+    """Version 1.1.0 accepted a meeting moved to the time it already had."""
+    model_server.replies = replies
+    main(["batch", "first", "v1"])
+    with connect() as db:
+        for column in ("scenario", "trace"):
+            db.execute(
+                f"UPDATE runs SET {column} = replace({column}::text, "
+                """'"new_start":"2026-01-05T11:00:00"', """
+                """'"new_start":"2026-01-05T09:00:00"')::json"""
+            )
+    with pytest.raises(SystemExit) as error:
+        main(["batch", "first", "v1", *more])
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "batch first has lost_ack_once as this version refuses it" in message
+    assert "the new time is the old time" in message
+
+
 @pytest.mark.parametrize("more", [[], ["--repeat", "2"]], ids=["same", "repeat"])
 def test_other_model_with_the_same_version_name_is_refused(
     model_server, one_case, monkeypatch, capsys, more

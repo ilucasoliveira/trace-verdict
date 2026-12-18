@@ -6,11 +6,12 @@ from tempfile import TemporaryDirectory
 
 import psycopg
 from psycopg.rows import dict_row
+from pydantic import BaseModel, ValidationError
 
 from traceverdict.agents.model import ModelUnavailable, model_name
 from traceverdict.replay import Trace, VersionTaken, record, version_name
 from traceverdict.report import printable
-from traceverdict.scenario import CONTROLS, Scenario
+from traceverdict.scenario import CONTROLS, InvalidFile, Scenario
 
 # JSON and not JSONB: a model may write a null character, which JSONB rejects.
 SCHEMA = """
@@ -144,7 +145,7 @@ def plan(
         changed = {
             row["scenario_id"]
             for row in saved
-            if Scenario.model_validate_json(row["scenario"])
+            if _saved(Scenario, row["scenario"], batch, row["scenario_id"])
             != scenarios[row["scenario_id"]]
         }
         if changed:
@@ -152,6 +153,17 @@ def plan(
                 f"batch {batch} has other contents for {', '.join(sorted(changed))}; "
                 "undo the edit or use a new batch name"
             )
+
+
+def _saved[T: BaseModel](type: type[T], text: str, batch: str, id: str) -> T:
+    """Read back a scenario or trace, which an older version may have accepted."""
+    try:
+        return type.model_validate_json(text, extra="forbid")
+    except ValidationError as error:
+        raise InvalidFile(
+            f"batch {batch} has {id} as this version refuses it; "
+            f"use a new batch name: {error}"
+        ) from error
 
 
 def run_next(db: psycopg.Connection, batch: str) -> str | None:
@@ -175,7 +187,7 @@ def run_next(db: psycopg.Connection, batch: str) -> str | None:
             return None
 
         status, trace, error = "done", None, None
-        scenario = Scenario.model_validate_json(row["scenario"])
+        scenario = _saved(Scenario, row["scenario"], batch, row["scenario_id"])
         with TemporaryDirectory() as folder:
             database = Path(folder) / "calendar.db"
             try:
@@ -218,7 +230,7 @@ def results(
     )
     runs: dict[str, list[Trace | None]] = {}
     for row in rows:
-        trace = row["trace"] and Trace.model_validate_json(row["trace"], extra="forbid")
+        trace = row["trace"] and _saved(Trace, row["trace"], batch, row["scenario_id"])
         runs.setdefault(row["scenario_id"], []).append(trace)
     return runs
 
