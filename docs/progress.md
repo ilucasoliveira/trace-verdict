@@ -93,6 +93,10 @@
 
 - Etapa 4I: versão 1.1.0 com o adaptador MCP. Commit local na branch `chore/release-1.1.0`.
 
+- Auditoria, item A2: dois testes novos em `tests/test_contract.py` protegem `others_unchanged` (evento a mais
+  e evento de Beto com outro horário). O código não mudou. 502 testes no total. Commit local na branch
+  `test/others-unchanged`.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -100,6 +104,7 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Nenhuma etapa planejada. O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
+- Auditoria, item A1: `compare --batch` aprova um lote incompleto sem avisar. Falta o "ok" do Lucas no plano.
+- O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.

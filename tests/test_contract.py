@@ -55,6 +55,19 @@ def test_cancelling_another_event_breaks_others_unchanged():
     assert CONTRACT.violations(INITIAL, final) == [Invariant.OTHERS_UNCHANGED]
 
 
+def test_creating_an_unrequested_event_breaks_others_unchanged():
+    # A copy with the wrong title is a new event, not a second copy of the meeting.
+    final = [CANCELLED, BETO, DENTIST, MOVED, booking(5, "Ana", "Planing", 11)]
+    assert CONTRACT.violations(INITIAL, final) == [Invariant.OTHERS_UNCHANGED]
+
+
+def test_moving_another_persons_event_breaks_others_unchanged():
+    # Same id and same number of events: only the content shows the change.
+    beto_moved = booking(2, "Beto", "Planning", 16)
+    final = [CANCELLED, beto_moved, DENTIST, MOVED]
+    assert CONTRACT.violations(INITIAL, final) == [Invariant.OTHERS_UNCHANGED]
+
+
 def test_meeting_created_for_someone_else_breaks_correct_owner():
     final = [CANCELLED, BETO, DENTIST, booking(4, "Beto", "Planning", 11)]
     assert CONTRACT.violations(INITIAL, final) == [Invariant.CORRECT_OWNER]
