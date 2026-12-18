@@ -54,7 +54,13 @@ class ScenarioChanged(Exception):
 
 def connect() -> psycopg.Connection:
     url = os.environ.get("TRACEVERDICT_DATABASE_URL", DEFAULT_URL)
-    db = psycopg.connect(url, autocommit=True, row_factory=dict_row)
+    try:
+        db = psycopg.connect(url, autocommit=True, row_factory=dict_row)
+    except psycopg.ProgrammingError:
+        # The original message quotes the URL, which may hold a password.
+        raise psycopg.OperationalError(
+            "TRACEVERDICT_DATABASE_URL is not a valid connection string"
+        ) from None
     # One transaction: a migration that stops halfway leaves the old table intact.
     with db.transaction():
         db.execute(SCHEMA)

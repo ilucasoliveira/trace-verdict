@@ -46,7 +46,7 @@ reconciling: reproduced
 ```
 
 `replay` exits with 0 when the recorded run is reproduced, even if the verdict is FAIL. It
-exits with 1 when the result differs from the recording, and with 2 when there is no trace.
+exits with 1 when the result differs from the recording, and with 2 when a trace is missing or invalid.
 
 ### Reduce a failure
 

@@ -4,12 +4,12 @@ from contextlib import closing
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from pydantic import BaseModel, TypeAdapter
+from pydantic import BaseModel
 
 from traceverdict.agents.defects import DEFECTS
 from traceverdict.agents.rules import reconciling_reschedule
 from traceverdict.contract import Invariant
-from traceverdict.scenario import CASES, load
+from traceverdict.scenario import CASES, load, read_json
 from traceverdict.simulator import AcknowledgementLost, Calendar
 from traceverdict.verifier import verify
 
@@ -25,7 +25,7 @@ class Pair(BaseModel):
 
 
 def load_pairs(path: Path) -> list[Pair]:
-    return TypeAdapter(list[Pair]).validate_json(path.read_bytes(), extra="forbid")
+    return read_json(list[Pair], path)
 
 
 def judge(pair: Pair) -> list[Invariant]:

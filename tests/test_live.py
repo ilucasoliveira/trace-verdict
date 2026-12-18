@@ -70,6 +70,14 @@ def test_infrastructure_error_stays_out_of_the_rate(model_server, capsys, worksp
     assert len(saved) == total - 1
 
 
+@pytest.mark.parametrize("url", ["foo", "http://[::1"])
+def test_malformed_model_url_is_an_infrastructure_error(url, monkeypatch, capsys):
+    monkeypatch.setenv("TRACEVERDICT_MODEL_URL", url)
+    assert main(["live", "lost_ack_once"]) == 1
+    output = capsys.readouterr().out
+    assert f"lost_ack_once: infrastructure error ({url}: " in output
+
+
 def test_live_trace_is_replayed_with_the_controls(model_server, capsys):
     main(["record"])
     model_server.replies = [*RETRIES]

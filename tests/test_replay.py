@@ -5,11 +5,11 @@ import sys
 from pathlib import Path
 
 import pytest
-from pydantic import ValidationError
 
 from traceverdict.cli import main
 from traceverdict.contract import Invariant
 from traceverdict.replay import load_trace, replay
+from traceverdict.scenario import InvalidFile
 
 ROOT = Path(__file__).parent.parent
 TRACES = sorted((ROOT / "traces").glob("*.json"))
@@ -50,7 +50,7 @@ def test_unknown_tool_is_rejected(tmp_path):
     path = tmp_path / "trace.json"
     text = NAIVE.read_text(encoding="utf-8")
     path.write_text(text.replace('"cancel"', '"shell"'), encoding="utf-8")
-    with pytest.raises(ValidationError, match="shell"):
+    with pytest.raises(InvalidFile, match="shell"):
         load_trace(path)
 
 
@@ -101,3 +101,40 @@ def test_cli_rejects_an_unknown_scenario(monkeypatch, capsys):
         main(["replay", "missing"])
     assert error.value.code == 2
     assert "no trace at" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(
+    ("command", "broken"),
+    [
+        (["replay", "lost_ack_once"], "traces/lost_ack_once.naive.json"),
+        (["reduce", "lost_ack_once", "naive"], "traces/lost_ack_once.naive.json"),
+        (["compare", "naive", "reconciling"], "traces/lost_ack_once.naive.json"),
+        (["record"], "cases/lost_ack_once.json"),
+        (["live", "lost_ack_once"], "cases/lost_ack_once.json"),
+        (["mcp", "lost_ack_once"], "cases/lost_ack_once.json"),
+        (["benchmark"], "benchmark/controls.json"),
+    ],
+    ids=lambda value: value[0] if isinstance(value, list) else "",
+)
+def test_cli_names_the_invalid_file(command, broken, tmp_path, monkeypatch, capsys):
+    for folder in ("cases", "traces", "benchmark"):
+        shutil.copytree(ROOT / folder, tmp_path / folder)
+    monkeypatch.chdir(tmp_path)
+    path = tmp_path / broken
+    path.write_text(r'{"\u001b[2J\nfake": 1}', encoding="utf-8")
+    with pytest.raises(SystemExit) as error:
+        main(command)
+    # Not 1, which means that the result differs from the recording.
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert path.name in message
+    assert "\x1b" not in message
+    assert "\nfake" not in message
+
+
+def test_cli_outside_the_repository_is_a_readable_error(tmp_path, monkeypatch, capsys):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as error:
+        main(["benchmark"])
+    assert error.value.code == 2
+    assert "regressions.json" in capsys.readouterr().err

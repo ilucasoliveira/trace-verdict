@@ -325,6 +325,16 @@ def test_missing_database_is_a_readable_error(monkeypatch, capsys):
     assert "hush" not in message
 
 
+def test_malformed_database_url_is_not_repeated(monkeypatch, capsys):
+    monkeypatch.setenv("TRACEVERDICT_DATABASE_URL", "postgresql://u:p%zzhush@h/d")
+    with pytest.raises(SystemExit) as error:
+        main(["batch", "first", "naive"])
+    assert error.value.code == 2
+    message = capsys.readouterr().err
+    assert "TRACEVERDICT_DATABASE_URL is not a valid connection string" in message
+    assert "hush" not in message
+
+
 def test_workers_share_the_batch_without_repeating_a_run(monkeypatch):
     runs = Counter()
     # Nobody passes the barrier unless four runs are open at the same time.

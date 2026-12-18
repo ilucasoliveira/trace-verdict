@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field, NonNegativeFloat
 
 from traceverdict.agents.model import Tokens, model_name
 from traceverdict.contract import Booking, Invariant
-from traceverdict.scenario import CLIENTS, Client, Scenario
+from traceverdict.scenario import CLIENTS, Client, Scenario, read_json
 from traceverdict.simulator import AcknowledgementLost, Calendar
 from traceverdict.telemetry import span
 from traceverdict.verifier import read_state, verify
@@ -108,7 +108,7 @@ def version_name(client: Recorded, model: str | None, prompt: str | None) -> str
 
 
 def load_trace(path: Path) -> Trace:
-    return Trace.model_validate_json(path.read_bytes(), extra="forbid")
+    return read_json(Trace, path)
 
 
 def record(

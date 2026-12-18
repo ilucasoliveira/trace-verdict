@@ -3,7 +3,13 @@
 from pathlib import Path
 from typing import Literal, Self
 
-from pydantic import BaseModel, NonNegativeInt, model_validator
+from pydantic import (
+    BaseModel,
+    NonNegativeInt,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from traceverdict.agents.model import model_reschedule
 from traceverdict.agents.rules import naive_reschedule, reconciling_reschedule
@@ -16,6 +22,10 @@ Control = Literal["naive", "reconciling"]
 CONTROLS = {"naive": naive_reschedule, "reconciling": reconciling_reschedule}
 Client = Control | Literal["model"]
 CLIENTS = {**CONTROLS, "model": model_reschedule}
+
+
+class InvalidFile(ValueError):
+    """A scenario, trace or benchmark file does not have the expected contents."""
 
 
 class Scenario(BaseModel):
@@ -47,6 +57,13 @@ class Scenario(BaseModel):
         return self
 
 
+def read_json[T](type: type[T], path: Path) -> T:
+    try:
+        # Forbid extras: a misspelled field fails instead of using a default.
+        return TypeAdapter(type).validate_json(path.read_bytes(), extra="forbid")
+    except ValidationError as error:
+        raise InvalidFile(f"{path}: {error}") from error
+
+
 def load(path: Path) -> Scenario:
-    # Forbid extras so a misspelled field fails instead of falling back to a default.
-    return Scenario.model_validate_json(path.read_bytes(), extra="forbid")
+    return read_json(Scenario, path)

@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from typing import NoReturn
 
 import psycopg
 
@@ -43,17 +44,23 @@ from traceverdict.report import (
     printable,
     summarize,
 )
-from traceverdict.scenario import CASES, CONTROLS, Scenario, load
+from traceverdict.scenario import CASES, CONTROLS, InvalidFile, Scenario, load
 from traceverdict.telemetry import configure
 
 TRACES = Path("traces")
 LIVE_TRACES = TRACES / "live"
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # It may quote a file from someone else, which must not control the terminal.
+        super().error(printable(message))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # A model may answer with characters that a Windows console cannot print.
     sys.stdout.reconfigure(errors="replace")
-    parser = argparse.ArgumentParser(prog="traceverdict", description=__doc__)
+    parser = _Parser(prog="traceverdict", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("record", help="run every scenario and rewrite its traces")
     commands.add_parser("benchmark", help="run known regressions and controls")
@@ -115,6 +122,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         return _run(parser, args)
     except psycopg.OperationalError as error:
         parser.error(f"manifest database failed: {error}")
+    except (InvalidFile, OSError) as error:
+        parser.error(str(error))
 
 
 def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
@@ -220,7 +229,7 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         try:
             traces = read_package(Path(args.scenario_id))
         except ValueError as error:
-            parser.error(printable(str(error)))  # It may quote the package.
+            parser.error(str(error))
         return _replay([(f"{name} ({t.version})", t) for name, t in traces.items()])
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:

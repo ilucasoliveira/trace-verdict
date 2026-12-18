@@ -496,3 +496,12 @@
 - O que: o `mcp` sai numa versão própria, depois da v1.0.0.
 - Por quê: é um comando novo que não quebra os anteriores, então sobe o número do meio.
 - Alternativa descartada: mover a v1.0.0 para incluir o adaptador, o que misturaria as duas entregas.
+
+## Arquivo ou configuração inválida sai com código 2
+- O que: cenário, rastro ou par de benchmark inválido vira `InvalidFile`, com o nome do arquivo, e a `main`
+  sai com código 2. URL malformada do modelo conta como erro de infraestrutura, e a do banco sai com código 2.
+- Por quê: no `replay`, o código 1 quer dizer que o resultado divergiu da gravação. Um traceback também sai
+  com 1, então um script confundia arquivo quebrado com divergência.
+- A mensagem sobre a URL do banco não repete a original do psycopg, que pode trazer um pedaço da senha.
+- Todo erro da CLI passa por `printable`, porque pode citar um arquivo de outra pessoa.
+- Alternativa descartada: tratar qualquer `ValidationError` na `main`. Esconderia um defeito do próprio código.

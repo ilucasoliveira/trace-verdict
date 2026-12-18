@@ -178,13 +178,14 @@ def _ask(model: str, messages: list[dict]) -> Reply:
         "seed": 0,
         "max_tokens": MAX_TOKENS,
     }
-    request = Request(
-        f"{url}/chat/completions",
-        data=json.dumps(body).encode(),
-        headers={"Content-Type": "application/json"},
-    )
     try:
+        request = Request(
+            f"{url}/chat/completions",
+            data=json.dumps(body).encode(),
+            headers={"Content-Type": "application/json"},
+        )
         with urlopen(request, timeout=TIMEOUT_SECONDS) as response:
             return Reply.model_validate_json(response.read())
-    except (OSError, HTTPException, ValidationError) as error:
+    # ValueError: the URL is malformed, or the reply is not what was expected.
+    except (OSError, HTTPException, ValueError) as error:
         raise ModelUnavailable(f"{url}: {error}") from error
