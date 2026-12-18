@@ -48,6 +48,26 @@ reconciling: reproduced
 `replay` exits with 0 when the recorded run is reproduced, even if the verdict is FAIL. It
 exits with 1 when the result differs from the recording, and with 2 when there is no trace.
 
+### Reduce a failure
+
+`reduce` removes one call at a time, replays the rest on a fresh database and keeps the shorter
+sequence while it breaks exactly the same invariants:
+
+```sh
+uv run traceverdict reduce lost_ack_twice naive
+```
+
+```
+run 1 of 1: FAIL (one_at_new_time, no_duplicates), 5 -> 3 calls
+  create owner=Ana title=Planning start=2026-01-05T11:00:00
+  create owner=Ana title=Planning start=2026-01-05T11:00:00
+  cancel id=1
+```
+
+"Still fails" would not be enough, because doing nothing also fails: the meeting stays at the old
+time. The version can also be a live one, such as `qwen3-1.7b-v2`, and `--batch` reduces every run
+of that scenario in a batch. No model is called.
+
 ### HTTP API
 
 With Docker, the API listens on `127.0.0.1:8000`, with interactive docs at `/docs`:
@@ -224,6 +244,8 @@ Run both commands from the repository root.
 - The calendar is a SQLite simulator, not a real calendar service.
 - `replay` does not run the client, so it cannot tell whether a changed client fixed a bug.
   The agent's answer is copied from the trace.
+- `reduce` stops when no single call can be removed. A shorter sequence may still exist. It keeps
+  the initial calendar and the number of lost confirmations as they were.
 
 ## License
 

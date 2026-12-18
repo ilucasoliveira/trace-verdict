@@ -1,4 +1,4 @@
-"""Command line: record and replay traces, run a live model and compare versions."""
+"""Command line: record, replay and reduce traces, run a model, compare versions."""
 
 import argparse
 import sys
@@ -21,6 +21,7 @@ from traceverdict.manifest import (
     run_next,
     versions_of,
 )
+from traceverdict.reduce import reduce
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
 from traceverdict.report import (
     Outcome,
@@ -75,6 +76,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     export_parser.add_argument("version")
     export_parser.add_argument("folder", type=Path, help="must not exist yet")
     export_parser.add_argument("--batch", help="read the runs from this batch")
+    reduce_parser = commands.add_parser(
+        "reduce", help="find the fewest calls that cause the same failure"
+    )
+    reduce_parser.add_argument("scenario_id")
+    reduce_parser.add_argument("version")
+    reduce_parser.add_argument("--batch", help="read the runs from this batch")
     args = parser.parse_args(argv)
 
     if args.command in ("live", "batch"):  # The other commands stay offline.
@@ -135,6 +142,16 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             _save(trace, args.folder / f"{id}.json")
         print(f"{len(safe)} traces exported to {args.folder}")
         return 0
+    if args.command == "reduce":
+        try:
+            runs = _version(args.version, args.batch).get(args.scenario_id)
+            if not runs:
+                raise ValueError(f"no trace of {args.version} for {args.scenario_id}")
+            for number, trace in enumerate(runs, start=1):
+                print(f"run {number} of {len(runs)}: {_describe_reduced(trace)}")
+        except ValueError as error:
+            parser.error(str(error))
+        return 0
 
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
@@ -163,6 +180,26 @@ def _version(name: str, batch: str | None) -> dict[str, list[Trace]]:
         path.name.removesuffix(suffix): [load_trace(path)]
         for path in sorted(folder.glob(f"*{suffix}"))
     }
+
+
+def _describe_reduced(trace: Trace) -> str:
+    if not trace.violations:
+        return "PASS, nothing to reduce"
+    reduced = reduce(trace)
+    lines = [
+        f"FAIL ({', '.join(reduced.violations)}), "
+        f"{len(trace.calls)} -> {len(reduced.calls)} calls"
+    ]
+    for call in reduced.calls:
+        fields = call.model_dump(
+            mode="json", exclude={"tool", "acknowledged"}, exclude_none=True
+        )
+        lines.append(
+            " ".join([f"  {call.tool}", *(f"{k}={v}" for k, v in fields.items())])
+        )
+    if not reduced.calls:
+        lines.append("  (no calls: the agent never did the task)")
+    return "\n".join(lines)
 
 
 def _trace_path(scenario_id: str, client: str) -> Path:

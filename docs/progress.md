@@ -71,6 +71,10 @@
   corrigido, 0 regredidos, 19 instáveis). O resultado mudou depois que o servidor do modelo reiniciou no
   meio do lote. Só README e docs, 308 testes. Commit local na branch `feat/qwen-repeats`.
 
+- Fase 4, etapa 4D: comando `traceverdict reduce <cenário> <versão> [--batch]` (`src/traceverdict/reduce.py`),
+  que tira chamadas do rastro até sobrar só o necessário para quebrar as mesmas invariantes.
+  `tests/test_reduce.py`. 347 testes no total. Commit local na branch `feat/reduce-calls`.
+
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
@@ -79,5 +83,5 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 4, etapa 4D: redução automática da sequência de falhas (remove e reexecuta até o mínimo que
-  falha). Mostrar o plano e esperar o ok.
+- Fase 4, etapa 4E: 40 regressões conhecidas e 40 controles corretos. Mostrar o plano e esperar o ok.
+- Depois: pacote de reprodução anexável ao PR (pode usar o `reduce`) e adaptador MCP opcional.

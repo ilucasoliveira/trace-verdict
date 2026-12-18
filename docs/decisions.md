@@ -378,3 +378,19 @@
 - Como a divisão foi feita: a tabela não guarda horário. Pela ordem da fila, as 82 primeiras são as
   tentativas 1 e 2 e `accents_and_quotes` da tentativa 3, para as duas versões.
 - Alternativa descartada: apagar o lote e rodar tudo de novo numa sessão só, o que esconderia a variação.
+
+## Redução: tira uma chamada por vez e exige as mesmas invariantes quebradas
+- O que: `reduce` remove uma chamada do rastro, reexecuta o resto com o `replay` numa agenda nova e só
+  aceita a versão menor se ela quebrar exatamente as mesmas invariantes. Quando aceita, recomeça do
+  início. Para quando nenhuma chamada pode sair sozinha.
+- Por quê: "ainda falha" reduziria todo rastro a nada, porque não fazer nada também reprova. Recomeçar
+  é preciso porque tirar uma chamada pode tornar outra desnecessária.
+- O veredito continua vindo do banco. Nenhum cliente ou modelo é chamado, então serve também para os
+  rastros do modelo e para cada tentativa de um lote.
+- Alternativa descartada: delta debugging (ddmin), que remove blocos. Os rastros têm poucas chamadas, e
+  uma por vez é mais fácil de explicar.
+- Limite: o resultado é mínimo só no sentido de que nenhuma chamada pode sair sozinha. Os ids criados
+  mudam quando um `create` sai, então um `cancel` gravado pode passar a apontar para outra reserva. A
+  reexecução julga o que de fato aconteceu.
+- Fora: reduzir a agenda inicial e o número de confirmações perdidas. O segundo muda a reação do agente,
+  então exigiria rodá-lo de novo.
