@@ -364,3 +364,17 @@
   quase nunca separa nada, e a regra ficaria difícil de explicar.
 - Limite: a regra é rígida. Uma falha rara que a base também teria, mas não mostrou em N tentativas,
   bloqueia do mesmo jeito.
+
+## Resultado de 5 repetições publicado por sessão, não só no total
+- O que: `v1` passou em 32 de 100 e `v2` em 56 de 100. O lote foi interrompido na execução 82 e
+  retomado depois de o servidor do modelo reiniciar. Antes: 1 de 41 contra 18 de 41. Depois: 31 de 59
+  contra 38 de 59. O README mostra as duas divisões.
+- Por quê: antes do reinício, o `v1` começou 31 de 41 execuções cancelando o id 123, que não existe. É o
+  mesmo defeito da Fase 2. Depois do reinício, isso não aconteceu nenhuma vez. Só o total esconderia isso.
+- Conferido: o log de inicialização das duas sessões é igual (arquivo do modelo, contexto, threads,
+  biblioteca de CPU), e o cache de prompt começou vazio nas duas. A causa não foi encontrada. O reinício
+  coincide com a mudança, mas isso não prova que ele a causou.
+- Conclusão: o `v2` ficou à frente nas cinco rodadas. O tamanho da vantagem depende da sessão.
+- Como a divisão foi feita: a tabela não guarda horário. Pela ordem da fila, as 82 primeiras são as
+  tentativas 1 e 2 e `accents_and_quotes` da tentativa 3, para as duas versões.
+- Alternativa descartada: apagar o lote e rodar tudo de novo numa sessão só, o que esconderia a variação.

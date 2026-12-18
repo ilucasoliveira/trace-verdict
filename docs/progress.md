@@ -67,13 +67,17 @@
   `export` continua recusando lote com repetições. 308 testes. Commit local na branch
   `feat/compare-repeats`.
 
+- Fase 4, etapa 4C: `v1` e `v2` 5 vezes no Qwen3-1.7B, lote `qwen-5x` (32 e 56 aprovados em 100; 1
+  corrigido, 0 regredidos, 19 instáveis). O resultado mudou depois que o servidor do modelo reiniciou no
+  meio do lote. Só README e docs, 308 testes. Commit local na branch `feat/qwen-repeats`.
+
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
   push, mergear e publicar a tag `v0.3.0`.
-- Em aberto: o resultado da Fase 2 (1 de 20) não se repetiu com o mesmo pedido e o mesmo modelo. A
-  causa não foi encontrada. Detalhes em `docs/decisions.md`.
+- Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
+  `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 4, etapa 4C: `v1` e `v2` 5 vezes no Qwen3-1.7B, num lote, comparados com a regra da 4B.
-  Mostrar o plano e esperar o ok.
+- Fase 4, etapa 4D: redução automática da sequência de falhas (remove e reexecuta até o mínimo que
+  falha). Mostrar o plano e esperar o ok.

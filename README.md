@@ -127,7 +127,33 @@ them (traces in commit `684400d`). The cause was not found. In spot checks, the 
 lists the calendar first like the current code, with or without a restart of the model server. The gap between sessions is
 larger than the gap between prompts, so a fair comparison needs repeated runs.
 
-The traces are in `traces/live/`, one folder per version. `uv run traceverdict replay lost_ack_once`
+#### Five runs per scenario
+
+The same two prompts, five rounds of the 20 scenarios in one batch (`batch qwen-5x v1 v2 --repeat 5`):
+
+| | `v1` | `v2` |
+|---|---|---|
+| Passed | 32 of 100 | 56 of 100 |
+| Passed in rounds 1 to 5, of 20 | 0, 1, 9, 11, 11 | 10, 7, 13, 13, 13 |
+| Tokens per passed run, failed runs included | 8893 | 5100 |
+| p95 latency of passed runs | 115.4 s | 140.9 s |
+
+By the rule of `compare`, `v2` fixed 1 scenario, regressed none, and 19 are unstable.
+
+**The totals hide a jump.** The batch was interrupted after 82 runs and continued after the model server
+had restarted:
+
+| | `v1` | `v2` |
+|---|---|---|
+| Before the restart | 1 of 41 | 18 of 41 |
+| After the restart | 31 of 59 | 38 of 59 |
+
+Before it, `v1` opened 31 of its 41 runs by cancelling a made-up booking id 123, as in the earlier session
+above. After it, that never happened. The server started with the same model file, settings and thread
+count both times, and the cause is still unknown. So `v2` was ahead in every round, but the size of its
+lead depends on the session. These 200 runs are two sessions, not 200 independent samples.
+
+The single-run traces are in `traces/live/`, one folder per version. `uv run traceverdict replay lost_ack_once`
 replays the model's calls offline, next to the two rule-based clients.
 
 ## Run batches
@@ -185,10 +211,11 @@ Run both commands from the repository root.
 
 ## Limitations
 
-- The model results are one run per scenario, and they change between sessions, as shown above. They are
-  examples and not a benchmark.
+- The model results change between sessions, as shown above, even with temperature 0 and a fixed seed.
+  They are examples and not a benchmark.
+- The traces of the five-round batch are only in the local PostgreSQL database, not in this repository.
 - `failed after tool fault` says that a fault happened in the run, not that it was the cause.
-- The two prompts ran one after the other, so other work on the machine may have affected the latency.
+- In the single-run table, the two prompts ran one after the other, so other work on the machine may have affected the latency.
   With fewer than 20 passed runs, p95 is the slowest one.
 - Exported traces keep dates, ids and scenario names. Someone with the original calendar could still
   match them to people.
