@@ -336,3 +336,18 @@
 - Conclusão: a variação entre sessões é maior que a diferença entre os pedidos. Com uma execução por
   cenário não dá para dizer qual é melhor. As repetições são da Fase 4.
 - Alternativa descartada: publicar só a rodada nova, ou escolher a execução mais favorável.
+
+## Repetição é uma coluna da execução, e a tabela antiga é migrada
+- O que: `attempt` entra na chave primária de `runs`. `batch --repeat N` planeja N tentativas por
+  cenário e versão. Ao conectar, uma tabela sem `attempt` ganha a coluna com valor 1 e a chave nova,
+  tudo numa transação.
+- Por quê: as tentativas de um cenário ficam no mesmo lote e são contadas juntas. Os lotes da Fase 3
+  viram lotes de uma tentativa, sem perder nada.
+- Alternativa descartada: apagar e recriar a tabela, o que perderia os lotes salvos. Também descartado:
+  um lote por tentativa, que espalharia o mesmo cenário por vários nomes.
+- Ordem: a fila anda por tentativa primeiro. Um lote interrompido já cobriu todos os cenários pelo menos
+  uma vez.
+
+## `compare` e `export` recusam lote com repetições, por enquanto
+- O que: com mais de uma tentativa por cenário, os dois comandos param com erro.
+- Por quê: escolher uma tentativa esconderia as outras, e a comparação por taxa só chega na etapa 4B.

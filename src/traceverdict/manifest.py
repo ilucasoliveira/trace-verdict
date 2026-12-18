@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS runs (
     batch TEXT NOT NULL,
     version TEXT NOT NULL,
     scenario_id TEXT NOT NULL,
+    attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt >= 1),
     client TEXT NOT NULL,
     model TEXT,
     prompt TEXT,
@@ -25,9 +26,22 @@ CREATE TABLE IF NOT EXISTS runs (
         CHECK (status IN ('pending', 'done', 'error')),
     trace JSON,
     error TEXT,
-    PRIMARY KEY (batch, version, scenario_id),
+    PRIMARY KEY (batch, version, scenario_id, attempt),
     CHECK ((status = 'done') = (trace IS NOT NULL))
 )
+"""
+
+# A table from before repeats existed: each of its runs becomes attempt 1.
+ADD_ATTEMPT = """
+ALTER TABLE runs ADD COLUMN attempt INTEGER NOT NULL DEFAULT 1 CHECK (attempt >= 1);
+ALTER TABLE runs DROP CONSTRAINT runs_pkey;
+ALTER TABLE runs ADD PRIMARY KEY (batch, version, scenario_id, attempt);
+"""
+
+HAS_ATTEMPT = """
+SELECT 1 FROM information_schema.columns
+WHERE table_schema = current_schema()
+    AND table_name = 'runs' AND column_name = 'attempt'
 """
 
 
@@ -37,7 +51,11 @@ DEFAULT_URL = "postgresql://traceverdict:traceverdict@127.0.0.1:5434/traceverdic
 def connect() -> psycopg.Connection:
     url = os.environ.get("TRACEVERDICT_DATABASE_URL", DEFAULT_URL)
     db = psycopg.connect(url, autocommit=True, row_factory=dict_row)
-    db.execute(SCHEMA)
+    # One transaction: a migration that stops halfway leaves the old table intact.
+    with db.transaction():
+        db.execute(SCHEMA)
+        if not db.execute(HAS_ATTEMPT).fetchone():
+            db.execute(ADD_ATTEMPT)
     return db
 
 
@@ -46,11 +64,14 @@ def plan(
     batch: str,
     versions: list[str],
     scenarios: dict[str, Scenario],
+    repeat: int = 1,
 ) -> None:
     """Write down every run to do; planning the same batch again adds nothing.
 
-    Runs that ended without a verdict go back to pending, to be tried again.
-    A version is a rule-based client or the name of a prompt for the model.
+    Each scenario runs `repeat` times per version. A larger repeat on an existing
+    batch adds the missing attempts. Runs that ended without a verdict go back to
+    pending, to be tried again. A version is a rule-based client or the name of a
+    prompt for the model.
     """
     with db.transaction():
         db.execute(
@@ -64,18 +85,21 @@ def plan(
             else:
                 agent = ("model", model_name(), version)
             for id, scenario in scenarios.items():
-                db.execute(
-                    "INSERT INTO runs (batch, version, scenario_id, client, model, "
-                    "prompt, scenario) VALUES (%s, %s, %s, %s, %s, %s, %s) "
-                    "ON CONFLICT DO NOTHING",
-                    (
-                        batch,
-                        version_name(*agent),
-                        id,
-                        *agent,
-                        scenario.model_dump_json(),
-                    ),
-                )
+                for attempt in range(1, repeat + 1):
+                    db.execute(
+                        "INSERT INTO runs (batch, version, scenario_id, attempt, "
+                        "client, model, prompt, scenario) "
+                        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s) "
+                        "ON CONFLICT DO NOTHING",
+                        (
+                            batch,
+                            version_name(*agent),
+                            id,
+                            attempt,
+                            *agent,
+                            scenario.model_dump_json(),
+                        ),
+                    )
 
 
 def run_next(db: psycopg.Connection, batch: str) -> str | None:
@@ -87,10 +111,11 @@ def run_next(db: psycopg.Connection, batch: str) -> str | None:
     # shortcut: one open transaction per run, use leases if workers reach the hundreds
     with db.transaction():
         row = db.execute(
-            "SELECT version, scenario_id, client, model, prompt, "
+            "SELECT version, scenario_id, attempt, client, model, prompt, "
             "scenario::text AS scenario FROM runs "
             "WHERE batch = %s AND status = 'pending' "
-            "ORDER BY scenario_id, version LIMIT 1 "
+            # Attempt first: a batch stopped early has still covered every scenario.
+            "ORDER BY attempt, scenario_id, version LIMIT 1 "
             "FOR UPDATE SKIP LOCKED",
             (batch,),
         ).fetchone()
@@ -109,28 +134,40 @@ def run_next(db: psycopg.Connection, batch: str) -> str | None:
                 status, error = "error", str(failure)
         db.execute(
             "UPDATE runs SET status = %s, trace = %s, error = %s "
-            "WHERE batch = %s AND version = %s AND scenario_id = %s",
-            (status, trace, error, batch, row["version"], row["scenario_id"]),
+            "WHERE batch = %s AND version = %s AND scenario_id = %s AND attempt = %s",
+            (
+                status,
+                trace,
+                error,
+                batch,
+                row["version"],
+                row["scenario_id"],
+                row["attempt"],
+            ),
         )
     detail = f" ({error})" if error else ""
-    return f"{row['version']} {row['scenario_id']}: {status}{detail}"
+    run = f"{row['scenario_id']} #{row['attempt']}"
+    return f"{row['version']} {run}: {status}{detail}"
 
 
 def results(
     db: psycopg.Connection, batch: str, version: str
-) -> dict[str, Trace | None]:
-    """Read the finished runs of one version; None means there was no verdict."""
+) -> dict[str, list[Trace | None]]:
+    """Read the finished runs of one version, attempts in order, per scenario.
+
+    None means that attempt ended without a verdict.
+    """
     rows = db.execute(
         "SELECT scenario_id, trace::text AS trace FROM runs "
         "WHERE batch = %s AND version = %s AND status <> 'pending' "
-        "ORDER BY scenario_id",
+        "ORDER BY scenario_id, attempt",
         (batch, version),
     )
-    return {
-        row["scenario_id"]: row["trace"]
-        and Trace.model_validate_json(row["trace"], extra="forbid")
-        for row in rows
-    }
+    runs: dict[str, list[Trace | None]] = {}
+    for row in rows:
+        trace = row["trace"] and Trace.model_validate_json(row["trace"], extra="forbid")
+        runs.setdefault(row["scenario_id"], []).append(trace)
+    return runs
 
 
 def pending(db: psycopg.Connection, batch: str) -> int:

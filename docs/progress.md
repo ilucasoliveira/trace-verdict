@@ -58,6 +58,10 @@
   regredidos), rastros em `traces/live/`, README e versão 0.3.0. 298 testes no total. Commit local na
   branch `feat/compare-prompts`.
 
+- Fase 4, etapa 4A: `batch --repeat N`, coluna `attempt` no manifesto com migração da tabela antiga, e
+  relatório de cenários sempre aprovados, nunca aprovados e instáveis (`describe_repeats` em
+  `src/traceverdict/report.py`). 304 testes no total. Commit local na branch `feat/repeats`.
+
 ## Em andamento
 - Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
 - Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
@@ -66,5 +70,5 @@
   causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 4 (v1.0.0): começar pelas 5 execuções por cenário, que a medição da Fase 3 mostrou serem
-  necessárias. Mostrar o plano e esperar o ok antes de codar.
+- Fase 4, etapa 4B: `compare` sobre lotes com repetições (taxa por cenário e regra para corrigido e
+  regredido). Depois, 4C: `v1` e `v2` 5 vezes no Qwen3-1.7B. Mostrar o plano e esperar o ok.

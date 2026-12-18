@@ -1,7 +1,7 @@
 from pathlib import Path
 
 from traceverdict.replay import Usage, load_trace
-from traceverdict.report import describe_usage
+from traceverdict.report import describe_repeats, describe_usage
 
 TRACES = Path(__file__).parent.parent / "traces"
 
@@ -35,3 +35,18 @@ def test_missing_usage_is_not_reported_as_free():
     trace = load_trace(TRACES / "lost_ack_once.reconciling.json")
     report = describe_usage([*runs("reconciling", [1.0]), trace])
     assert report == "usage: not recorded for every run"
+
+
+def test_mixed_verdicts_mark_a_scenario_flaky():
+    passed, failed = runs("reconciling", [1.0])[0], runs("naive", [1.0])[0]
+    report = describe_repeats(
+        {
+            "b_flaky": [passed, failed, passed],
+            "a_steady": [passed, passed],
+            "c_broken": [failed, None],
+            "d_no_verdict": [None, None],
+        }
+    )
+    assert report == (
+        "scenarios: always passed 1, never passed 1, flaky 1\n  flaky b_flaky: 2 of 3"
+    )

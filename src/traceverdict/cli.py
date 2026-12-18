@@ -22,7 +22,13 @@ from traceverdict.manifest import (
     versions_of,
 )
 from traceverdict.replay import Trace, load_trace, record, replay, version_name
-from traceverdict.report import Outcome, classify, describe_usage, summarize
+from traceverdict.report import (
+    Outcome,
+    classify,
+    describe_repeats,
+    describe_usage,
+    summarize,
+)
 from traceverdict.scenario import CASES, CONTROLS, Scenario, load
 from traceverdict.telemetry import configure
 
@@ -55,6 +61,14 @@ def main(argv: Sequence[str] | None = None) -> int:
     batch_parser.add_argument(
         "--workers", type=int, choices=range(1, 17), default=1, metavar="1-16"
     )
+    batch_parser.add_argument(
+        "--repeat",
+        type=int,
+        choices=range(1, 101),
+        default=1,
+        metavar="1-100",
+        help="runs per scenario and version",
+    )
     export_parser = commands.add_parser(
         "export", help="copy the traces of one version without personal data"
     )
@@ -83,9 +97,9 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             parser.error(f"no scenario to run in {CASES}")
         return _run_live(cases, args.prompt)
     if args.command == "compare":
-        base = _version(args.base, args.batch)
-        candidate = _version(args.candidate, args.batch)
         try:
+            base = _version(args.base, args.batch)
+            candidate = _version(args.candidate, args.batch)
             comparison = compare(base, candidate)
         except ValueError as error:
             parser.error(str(error))
@@ -100,7 +114,7 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         scenarios = {path.stem: load(path) for path in CASES.glob("*.json")}
         if not scenarios:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_batch(args.name, args.version, scenarios, args.workers)
+        return _run_batch(args.name, args.version, scenarios, args.workers, args.repeat)
     if args.command == "export":
         try:
             safe = {
@@ -132,7 +146,10 @@ def _version(name: str, batch: str | None) -> dict[str, Trace]:
     if batch:
         with connect() as db:
             runs = results(db, batch, name)
-        return {id: trace for id, trace in runs.items() if trace}
+        # Picking one attempt would hide the others, so repeats are refused.
+        if any(len(traces) > 1 for traces in runs.values()):
+            raise ValueError(f"{name} has repeated runs in batch {batch}")
+        return {id: traces[0] for id, traces in runs.items() if traces[0]}
     if name in CONTROLS:
         folder, suffix = TRACES, f".{name}.json"
     else:
@@ -193,10 +210,14 @@ def _work(name: str, stop: Event) -> None:
 
 
 def _run_batch(
-    name: str, versions: list[str], scenarios: dict[str, Scenario], workers: int
+    name: str,
+    versions: list[str],
+    scenarios: dict[str, Scenario],
+    workers: int,
+    repeat: int,
 ) -> int:
     with connect() as db:
-        plan(db, name, versions, scenarios)
+        plan(db, name, versions, scenarios, repeat)
         stop = Event()
         with ThreadPoolExecutor(workers) as pool:
             tasks = [pool.submit(_work, name, stop) for _ in range(workers)]
@@ -211,8 +232,11 @@ def _run_batch(
 
         failed = False
         for version in versions_of(db, name):
-            traces = list(results(db, name, version).values())
+            runs = results(db, name, version)
+            traces = [trace for attempts in runs.values() for trace in attempts]
             print(f"\n{version}: {summarize([classify(t) for t in traces])}")
+            if any(len(attempts) > 1 for attempts in runs.values()):
+                print(describe_repeats(runs))
             judged = [trace for trace in traces if trace]
             if any(trace.usage for trace in judged):
                 print(describe_usage(judged))
