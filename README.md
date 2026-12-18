@@ -34,7 +34,7 @@ uv run pytest -q
 uv run traceverdict replay lost_ack_once
 ```
 
-Output of the last command:
+Output of the last command, which then prints the two recorded model runs as well:
 
 ```
 naive: reproduced
@@ -159,10 +159,11 @@ uv run traceverdict compare naive reconciling
 
 ```
 naive -> reconciling
-  fixed: 16 (accents_and_quotes, ...)
+  fixed: 31 (accents_and_quotes, ...)
   regressed: 0
-  both passed: 4 (no_failure, ...)
+  both passed: 9 (afternoon_meeting, ...)
   both failed: 0
+  unstable: 0
   unpaired: 0
 ```
 

@@ -83,12 +83,16 @@
   (`src/traceverdict/package.py`), e `replay` aceita o `.zip`. `tests/test_reproduction.py`. 495 testes
   no total. Commit local na branch `feat/repro-package`.
 
+- Fase 4, etapa 4G: versão 1.0.0. Num clone limpo com `uv sync --locked`, passaram ruff, os 495 testes
+  (com PostgreSQL), `replay`, `benchmark`, `compare`, `reduce` e `package`. README corrigido nas saídas
+  de `compare` e `replay`. Commits locais na branch `chore/release-1.0.0`.
+
 ## Em andamento
 - Fases 1, 2 e 3 na `main` com as tags `v0.1.0`, `v0.2.0` e `v0.3.0`.
-- Fase 4 em commits locais, empilhados até `feat/repro-package`.
+- Fase 4 em commits locais, empilhados até `chore/release-1.0.0`.
 - Em aberto: o `v1` alterna entre dois comportamentos de uma sessão para outra (Fase 2 e começo do lote
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Lucas decide: adaptador MCP opcional (mostrar o plano e esperar o ok) ou fechar a v1.0.0 sem ele.
-- Para fechar a v1.0.0: teste em clone limpo, versão 1.0.0, push, merge e tag.
+- Lucas: push de `chore/release-1.0.0`, merge na `main` com o CI verde e tag `v1.0.0`.
+- Depois: adaptador MCP opcional como v1.1.0 (mostrar o plano e esperar o ok).

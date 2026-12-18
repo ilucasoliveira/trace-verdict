@@ -420,3 +420,8 @@
 - Alternativa descartada: um comando novo só para reproduzir. O `replay` já faz a comparação.
 - Limite: prova que aquelas chamadas levam àquele veredito, não que um agente as fez. Quem julga é a
   versão instalada do verificador, por isso a versão vai no relatório.
+
+## v1.0.0 sem o adaptador MCP
+- O que: a v1.0.0 fecha a Fase 4 sem o adaptador MCP, que fica para uma possível v1.1.0.
+- Por quê: ele é opcional no plano, traz uma dependência nova e não muda o que o verificador prova.
+- Alternativa descartada: fazer o adaptador antes, o que atrasaria a publicação do que já está pronto.
