@@ -18,7 +18,7 @@ configure()
 app = FastAPI(title="TraceVerdict")
 
 
-class RunRequest(BaseModel):
+class RunRequest(BaseModel, extra="forbid"):
     scenario_id: str
     client: Client
 
