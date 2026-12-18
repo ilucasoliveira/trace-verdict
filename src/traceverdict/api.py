@@ -10,9 +10,11 @@ from pydantic import BaseModel
 from traceverdict.agents.model import ModelUnavailable
 from traceverdict.replay import Trace, load_trace, record
 from traceverdict.scenario import CASES, Client, load
+from traceverdict.telemetry import configure
 
 RUNS = Path("runs")
 
+configure()
 app = FastAPI(title="TraceVerdict")
 
 

@@ -49,8 +49,10 @@ def test_judged_run_is_classified(
     assert main(["live", scenario_id]) == 0
     output = capsys.readouterr().out
     assert f"{scenario_id}: {outcome}\n" in output
-    assert f"scripted: {rate} judged runs passed" in output
-    assert (workspace / "traces" / "live" / f"{scenario_id}.json").is_file()
+    assert f"scripted-v1: {rate} judged runs passed" in output
+    assert (
+        workspace / "traces" / "live" / "scripted-v1" / f"{scenario_id}.json"
+    ).is_file()
 
 
 def test_infrastructure_error_stays_out_of_the_rate(model_server, capsys, workspace):
@@ -63,7 +65,7 @@ def test_infrastructure_error_stays_out_of_the_rate(model_server, capsys, worksp
     assert f"0 of {total - 1} judged runs passed" in output
     assert f"model failure: {total - 1}\n" in output
     assert "infrastructure error: 1\n" in output
-    saved = list((workspace / "traces" / "live").iterdir())
+    saved = list((workspace / "traces" / "live" / "scripted-v1").iterdir())
     assert len(saved) == total - 1
 
 
@@ -75,7 +77,7 @@ def test_live_trace_is_replayed_with_the_controls(model_server, capsys):
     assert main(["replay", "lost_ack_once"]) == 0
     output = capsys.readouterr().out
     assert "naive: reproduced" in output
-    assert "scripted: reproduced" in output
+    assert "scripted-v1: reproduced" in output
 
 
 def test_unknown_scenario_is_rejected(capsys):

@@ -19,6 +19,19 @@ services:
     volumes:
       - models:/root/.ollama
 
+  # Optional: docker compose --profile batch up -d
+  postgres:
+    image: postgres:17
+    profiles: [batch]
+    ports:
+      - "127.0.0.1:5434:5432"
+    environment:
+      POSTGRES_USER: traceverdict
+      POSTGRES_PASSWORD: traceverdict  # Local only: the port is closed to the network.
+    volumes:
+      - manifests:/var/lib/postgresql/data
+
 volumes:
   runs:
   models:
+  manifests:

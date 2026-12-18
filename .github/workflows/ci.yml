@@ -5,6 +5,20 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        ports: ["5434:5432"]
+        env:
+          POSTGRES_USER: traceverdict
+          POSTGRES_PASSWORD: traceverdict
+        options: >-
+          --health-cmd "pg_isready -U traceverdict"
+          --health-interval 2s
+          --health-retries 15
+    env:
+      # Setting the address makes a missing database fail the tests, not skip them.
+      TRACEVERDICT_DATABASE_URL: postgresql://traceverdict:traceverdict@127.0.0.1:5434/traceverdict
     steps:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v9.0.0

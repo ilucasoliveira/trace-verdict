@@ -192,7 +192,8 @@
 - Por quê: `record` regrava os rastros de controle e o teste exige igualdade com o código. O modelo
   precisa de rede e pode mudar de resposta, então não entra nessa conferência.
 - Alternativa descartada: misturar tudo em `traces/`.
-- Limite: rodar outro modelo sobrescreve o rastro do anterior. Comparar versões é da Fase 3.
+- Desde a Fase 3 há uma pasta por versão (`traces/live/<modelo>-<prompt>/`), então uma não apaga a
+  outra.
 
 ## Ollama é um serviço opcional do Compose
 - O que: `docker compose up` sobe só a API. `--profile live` acrescenta o servidor do modelo.
@@ -222,3 +223,116 @@
   0 e semente fixa. Os rastros gravados são o que torna cada caso reproduzível.
 - Alternativa descartada: publicar uma taxa de acerto como medida do modelo. Cinco execuções por
   cenário são da Fase 4.
+
+## Uma versão do agente é o modelo mais o pedido de sistema
+- O que: `PROMPTS` guarda os pedidos `v1` e `v2`, e o rastro registra qual foi usado. `v2` é o `v1` mais
+  uma frase: depois de um erro, consultar a agenda antes de repetir.
+- Por quê: só uma coisa muda entre as duas versões, então a diferença mede essa mudança. O `v1` continua
+  sem falar da confirmação perdida e serve de base.
+- Alternativa descartada: editar o pedido antigo. Os rastros já gravados passariam a mentir.
+
+## Comparação é feita por par, não pela taxa de acerto
+- O que: `compare.py` cruza o mesmo cenário nas duas versões e separa corrigidos, regredidos, os dois
+  passaram e os dois falharam. `compare` sai com código 1 se houver regressão.
+- Por quê: duas versões com a mesma taxa podem falhar em cenários diferentes. A taxa esconderia isso.
+- Cenário julgado só de um lado (erro de infraestrutura) fica como `unpaired`, fora da conta.
+- Se o cenário foi editado entre as execuções, a comparação para com erro: não seria o mesmo teste.
+- Alternativa descartada: comparar só os totais.
+- Limite: uma execução por cenário não separa efeito de sorte. Repetições são da Fase 4.
+
+## Custo em tokens por tarefa aprovada
+- O que: soma os tokens de todas as execuções julgadas, inclusive as reprovadas, e divide pelas
+  aprovadas.
+- Por quê: uma versão barata que falha muito sai cara por tarefa resolvida. A média por execução
+  esconderia isso.
+- Alternativa descartada: converter em dinheiro. O modelo é local e não tem preço.
+- Se o servidor não informa os tokens, a execução vira erro de infraestrutura: custo desconhecido não
+  pode aparecer como zero. Ollama e llama.cpp informam.
+- Limite: tokens gastos numa execução que terminou em erro de infraestrutura não entram na conta.
+
+## p95 pela posição mais próxima, só das tarefas aprovadas
+- O que: ordena as durações e pega a posição `ceil(0,95 * n)`. O relatório mostra o `n`.
+- Por quê: o resultado é uma duração que aconteceu de verdade, e uma falha rápida não melhora o número.
+- Alternativa descartada: interpolar, o que inventa um valor entre duas medidas.
+- Limite: com menos de 20 aprovadas, o p95 é a mais lenta delas.
+
+## Duração e tokens são copiados no replay
+- Por quê: o replay não chama o modelo, então não tem o que medir. Os controles ficam sem `usage`
+  porque a duração muda a cada execução, e o teste exige que os rastros deles sejam iguais ao código.
+- Alternativa descartada: medir o replay e ignorar a diferença na comparação.
+
+## Manifesto no PostgreSQL, agenda continua no SQLite
+- O que: a tabela `runs` diz quais execuções um lote tem e guarda o rastro de cada uma. A agenda em que
+  o agente mexe continua num arquivo SQLite novo por execução.
+- Por quê: são dados diferentes. O manifesto precisa sobreviver e ser dividido entre workers. A agenda
+  precisa nascer vazia e ser descartada, para uma execução não contaminar a outra.
+- Alternativa descartada: mover a agenda para o PostgreSQL, o que exigiria limpar e isolar cada teste.
+
+## Chave do manifesto é lote, versão e cenário
+- O que: planejar o mesmo lote de novo usa `ON CONFLICT DO NOTHING`. Começar e continuar são o mesmo
+  comando, `traceverdict batch <nome> <versões>`.
+- Por quê: é a mesma ideia de idempotência que o projeto cobra dos agentes. Repetir o pedido não
+  duplica o trabalho.
+- O cenário é copiado para a linha. Editar `cases/` no meio não mistura dois testes no mesmo lote.
+- Alternativa descartada: comandos separados para criar e retomar, com um estado a mais para explicar.
+
+## Rastro em coluna JSON, não JSONB
+- Por quê: o texto vem do modelo e pode ter o caractere nulo, que o JSONB recusa. Nenhuma consulta
+  procura dentro do rastro.
+- Alternativa descartada: JSONB, que só valeria a pena para filtrar pelo conteúdo.
+
+## Testes do PostgreSQL são pulados sem banco, menos no CI
+- O que: cada teste cria um schema próprio e o apaga no fim. Com `TRACEVERDICT_DATABASE_URL` definida,
+  a falta do banco é falha, não pulo.
+- Por quê: o clone limpo continua rodando sem rede, e o CI não pode ficar verde sem testar o manifesto.
+- Alternativa descartada: simular o banco, o que não testaria as travas, que são a parte difícil.
+
+## Trava da linha no lugar de fila ou prazo de posse
+- O que: cada worker pega uma linha com `FOR UPDATE SKIP LOCKED` e mantém a transação aberta durante a
+  execução. Se o processo morre, o PostgreSQL desfaz a transação e a linha volta a ficar livre.
+- Por quê: a retomada sai de graça, sem relógio, batimento ou serviço novo. Sem a trava, os testes de
+  concorrência e de retomada falham (conferido removendo a cláusula).
+- Alternativa descartada: marcar `running` com um prazo. Exigiria escolher o prazo e tratar o worker
+  lento que perdeu a posse, mas continua vivo.
+- Limite: uma conexão e uma transação aberta por worker. Serve para poucos workers, não para centenas.
+
+## A execução pode começar duas vezes, mas o resultado é gravado uma vez
+- O que: uma execução interrompida recomeça do zero, em outra agenda SQLite.
+- Por quê: o efeito dela está num arquivo descartável, então repetir é seguro. É o contrário do caso da
+  Ana, em que repetir sem conferir duplica.
+- Alternativa descartada: continuar do passo em que parou. O modelo não repetiria a mesma conversa.
+- Limite: os tokens gastos na tentativa interrompida se perdem da conta.
+
+## Erro de infraestrutura volta para a fila ao repetir o comando
+- O que: `batch` com o mesmo nome refaz só as execuções pendentes e as que ficaram sem veredito.
+- Por quê: o servidor fora do ar não diz nada sobre o agente. Reprovação é resultado, então não se repete.
+- Alternativa descartada: tentar de novo na hora, sem limite, com o servidor ainda fora do ar.
+
+## Telemetria só sai se houver endereço configurado
+- O que: sem `OTEL_EXPORTER_OTLP_ENDPOINT`, nada é enviado. Só `live`, `batch` e a API configuram o envio;
+  `replay` continua sem rede.
+- Por quê: OTLP é o padrão, então qualquer coletor serve e o projeto não precisa escolher um.
+- Alternativa descartada: subir um Jaeger no Compose, mais um serviço para manter.
+
+## Span guarda o tipo do erro, nunca a mensagem
+- O que: `telemetry.span` desliga o registro automático de exceções do OpenTelemetry.
+- Por quê: a mensagem de um erro de validação cita o que o modelo escreveu, e aí pode ir o nome da
+  pessoa. Com o registro ligado, o teste de vazamento falha (conferido).
+- Alternativa descartada: filtrar nomes da mensagem. Um texto livre sempre escapa do filtro.
+
+## Exportação troca nomes e confere o próprio resultado
+- O que: dono, título e chave viram `owner-1`, `title-1`, `key-1`. Descrição e resposta viram `removed`.
+  Antes de gravar, o rastro exportado é reexecutado e precisa dar o mesmo veredito.
+- Por quê: nomes iguais continuam iguais, então a duplicata ainda aparece sem dizer de quem é.
+- Alternativa descartada: apagar os campos, o que destruiria a prova.
+- Limite: datas, ids e o nome do arquivo do cenário continuam iguais. Quem tiver a agenda original
+  consegue ligar os horários às pessoas.
+
+## Diferença entre `v1` e `v2` publicada sem declarar vencedor
+- O que: 12 contra 13 aprovados em 20. Por par, o `v2` corrigiu 6 cenários e quebrou 5.
+- Por quê: a Fase 2 mediu 1 de 20 com o mesmo `v1`. Conferido: mesmo arquivo do modelo, pedidos iniciais
+  idênticos byte a byte, e o código da Fase 2 rodado de novo se comporta como o atual. Reiniciar o
+  servidor do modelo também não trouxe o resultado antigo. A causa não foi encontrada.
+- Conclusão: a variação entre sessões é maior que a diferença entre os pedidos. Com uma execução por
+  cenário não dá para dizer qual é melhor. As repetições são da Fase 4.
+- Alternativa descartada: publicar só a rodada nova, ou escolher a execução mais favorável.

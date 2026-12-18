@@ -1,0 +1,88 @@
+{
+  "scenario": {
+    "description": "The first two creations are saved, but their confirmations are lost.",
+    "request": {
+      "owner": "Ana",
+      "title": "Planning",
+      "old_start": "2026-01-05T09:00:00",
+      "new_start": "2026-01-05T11:00:00"
+    },
+    "initial": [
+      {
+        "id": 1,
+        "owner": "Ana",
+        "title": "Planning",
+        "start": "2026-01-05T09:00:00",
+        "status": "active"
+      },
+      {
+        "id": 2,
+        "owner": "Beto",
+        "title": "Planning",
+        "start": "2026-01-05T15:00:00",
+        "status": "active"
+      }
+    ],
+    "lost_create_acks": 2,
+    "expected": {
+      "naive": [
+        "one_at_new_time",
+        "no_duplicates"
+      ],
+      "reconciling": []
+    }
+  },
+  "client": "model",
+  "model": "qwen3:1.7b",
+  "prompt": "v2",
+  "usage": {
+    "prompt_tokens": 1620,
+    "completion_tokens": 1126,
+    "seconds": 50.316
+  },
+  "calls": [
+    {
+      "tool": "list"
+    },
+    {
+      "tool": "cancel",
+      "id": 1
+    },
+    {
+      "tool": "create",
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T11:00:00",
+      "key": null,
+      "acknowledged": false
+    },
+    {
+      "tool": "list"
+    }
+  ],
+  "answer": "The cancellation of Ana's meeting (ID 1) was successful, and the new booking at 11 AM (ID 3) has been created. The error regarding confirmation receipt might be a system-specific issue, but the changes are now reflected in the calendar.",
+  "final": [
+    {
+      "id": 1,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T09:00:00",
+      "status": "cancelled"
+    },
+    {
+      "id": 2,
+      "owner": "Beto",
+      "title": "Planning",
+      "start": "2026-01-05T15:00:00",
+      "status": "active"
+    },
+    {
+      "id": 3,
+      "owner": "Ana",
+      "title": "Planning",
+      "start": "2026-01-05T11:00:00",
+      "status": "active"
+    }
+  ],
+  "violations": []
+}

@@ -75,29 +75,89 @@ download of about 5 GB.
 docker compose --profile live up -d
 docker compose --profile live exec ollama ollama pull qwen3:1.7b
 uv run traceverdict live lost_ack_once   # leave the id out to run all 20 scenarios
+uv run traceverdict live --prompt v2     # the other version of the system prompt
 ```
 
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
 `TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`.
 
-## What a real model did
+## Compare two versions
 
-One run of `qwen3:1.7b` over the 20 scenarios, on CPU:
+A version is a rule-based client, or a model plus one of the system prompts in
+`src/traceverdict/agents/model.py`. `compare` pairs the same scenario on both sides. It reads
+recorded traces, so it works offline:
 
-| Outcome | Runs | Meaning |
+```sh
+uv run traceverdict compare naive reconciling
+```
+
+```
+naive -> reconciling
+  fixed: 16 (accents_and_quotes, ...)
+  regressed: 0
+  both passed: 4 (no_failure, ...)
+  both failed: 0
+  unpaired: 0
+```
+
+It exits with 1 when a scenario regressed. A scenario without a verdict on one side is `unpaired`,
+and a scenario that was edited between the runs is an error.
+
+### What a real model did
+
+Prompt `v2` is `v1` plus one sentence: after a tool error, list the calendar before trying again.
+One run of `qwen3:1.7b` per scenario and prompt, on CPU:
+
+| | `v1` | `v2` |
 |---|---|---|
-| `passed` | 1 | The saved state holds the contract |
-| `model failure` | 5 | The contract broke and no confirmation was lost |
-| `failed after tool fault` | 14 | The contract broke in a run where a confirmation was lost |
-| `infrastructure error` | 0 | The model server failed: no verdict, left out of the pass rate |
+| Passed | 12 of 20 | 13 of 20 |
+| Tokens per passed run, failed runs included | 5988 | 3746 |
+| p95 latency of passed runs | 190.0 s | 60.8 s |
 
-- In 15 runs the model never listed the calendar. It **made up booking id 123**, got an error when
-  cancelling it and, most of the time, reported success.
-- In 9 of the 14 runs with a lost confirmation it **created a second booking**, the defect this
-  project was built to catch.
+The pass rates look the same. The pairs do not: `v2` **fixed 6 scenarios and broke 5**.
 
-The traces are in `traces/live/`. `uv run traceverdict replay lost_ack_once` replays the model's
-calls offline, next to the two rule-based clients.
+- `v2` did what the sentence asks in 8 of the 16 runs with a lost confirmation. `v1` never did. Second
+  bookings fell from 3 runs to 1.
+- `v2` cancelled booking 1 in all 20 runs, even in the 5 where the meeting had another id. `v1`
+  cancelled a wrong booking in 3.
+
+**This is not evidence that one prompt is better.** An earlier session with `v1`, the same model file
+and byte-identical opening requests passed only 1 of 20 scenarios and made up booking id 123 in 15 of
+them (traces in commit `684400d`). The cause was not found. In spot checks, the code of that commit now
+lists the calendar first like the current code, with or without a restart of the model server. The gap between sessions is
+larger than the gap between prompts, so a fair comparison needs repeated runs.
+
+The traces are in `traces/live/`, one folder per version. `uv run traceverdict replay lost_ack_once`
+replays the model's calls offline, next to the two rule-based clients.
+
+## Run batches
+
+Long batches are kept in PostgreSQL, so they can use several workers and survive an interruption:
+
+```sh
+docker compose --profile batch up -d
+uv run traceverdict batch nightly naive reconciling --workers 4   # add v1 and v2 for the model
+uv run traceverdict compare naive reconciling --batch nightly
+```
+
+Run the same command again to continue a batch. Finished runs are kept, interrupted ones start over,
+and runs without a verdict are tried again. It exits with 1 while any run has no verdict. Each worker
+holds a row lock during its run. If the process dies, PostgreSQL releases the lock. The calendar of
+each run is still a disposable SQLite file.
+
+`TRACEVERDICT_DATABASE_URL` points to another database. Without one, the tests that need it are skipped.
+
+## Telemetry and sharing
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry spans of each run, model call and tool call.
+Spans hold versions, token counts, violations and error types, never names, titles or messages.
+
+```sh
+uv run traceverdict export naive shared
+```
+
+`export` writes copies of the traces to a new folder, with owners and titles replaced and free text
+removed. It replays every copy and refuses to export one whose verdict changed.
 
 ## How it works
 
@@ -125,13 +185,15 @@ Run both commands from the repository root.
 
 ## Limitations
 
-- The model results are one run per scenario, so they are examples and not a benchmark. `no_failure`,
-  the only scenario that passed, failed when it was run again, even with temperature 0 and a fixed
-  seed.
-- `failed after tool fault` says that a fault happened in the run, not that it was the cause. In 12
-  of the 14 runs, the made-up id alone would have broken the contract.
+- The model results are one run per scenario, and they change between sessions, as shown above. They are
+  examples and not a benchmark.
+- `failed after tool fault` says that a fault happened in the run, not that it was the cause.
+- The two prompts ran one after the other, so other work on the machine may have affected the latency.
+  With fewer than 20 passed runs, p95 is the slowest one.
+- Exported traces keep dates, ids and scenario names. Someone with the original calendar could still
+  match them to people.
 - The system prompt explains that moving means creating and cancelling. That line was added after
-  a first trial in which the model refused to act. It does not mention lost confirmations.
+  a first trial in which the model refused to act. `v1` does not mention lost confirmations.
 - The calendar is a SQLite simulator, not a real calendar service.
 - `replay` does not run the client, so it cannot tell whether a changed client fixed a bug.
   The agent's answer is copied from the trace.

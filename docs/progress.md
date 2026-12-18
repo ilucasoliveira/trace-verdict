@@ -40,10 +40,31 @@
   após erro da ferramenta, 0 erros de infraestrutura), 20 rastros em `traces/live/`, README e versão
   0.2.0. 166 testes no total. Commit local na branch `feat/live-run`.
 
+- Fase 3, etapa 3A: comparação pareada (`src/traceverdict/compare.py`), comando `traceverdict compare`,
+  pedidos `v1` e `v2` e uma pasta de rastros por versão. `tests/test_compare.py`. 172 testes no total.
+  Commit local na branch `feat/paired-comparison`.
+- Fase 3, etapa 3B: tokens e duração no rastro, p95 e tokens por tarefa aprovada
+  (`describe_usage` em `src/traceverdict/report.py`) e `tests/test_report.py`. 178 testes no total.
+  Commit local na branch `feat/cost-latency`.
+- Fase 3, etapa 3C: manifesto no PostgreSQL (`src/traceverdict/manifest.py`), comando
+  `traceverdict batch`, `compare --batch`, perfil `batch` no Compose e banco no CI.
+  `tests/test_manifest.py`. 184 testes no total. Commit local na branch `feat/manifest`.
+- Fase 3, etapa 3D: `batch --workers`, trava por linha e retomada depois de o processo morrer. 188
+  testes no total. Commit local na branch `feat/concurrent-batch`.
+- Fase 3, etapa 3E: spans do OpenTelemetry (`src/traceverdict/telemetry.py`) e comando
+  `traceverdict export` (`src/traceverdict/export.py`). 258 testes no total. Commit local na branch
+  `feat/telemetry`.
+- Fase 3, etapa 3F: `v1` e `v2` rodados no Qwen3-1.7B (12 e 13 aprovados em 20; 6 corrigidos e 5
+  regredidos), rastros em `traces/live/`, README e versão 0.3.0. 298 testes no total. Commit local na
+  branch `feat/compare-prompts`.
+
 ## Em andamento
-- Fase 2 pronta em commits locais, empilhados na branch `feat/live-run`. Falta o Lucas revisar, fazer
-  push, mergear na `main` e publicar a tag `v0.2.0`.
+- Fase 2 com push na branch `feat/live-run`. Falta o Lucas mergear na `main` e publicar a tag `v0.2.0`.
+- Fase 3 pronta em commits locais, empilhados até `feat/compare-prompts`. Falta o Lucas testar, fazer
+  push, mergear e publicar a tag `v0.3.0`.
+- Em aberto: o resultado da Fase 2 (1 de 20) não se repetiu com o mesmo pedido e o mesmo modelo. A
+  causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Fase 3 (v0.3.0): comparação pareada entre duas versões do agente. Mostrar o plano e esperar o ok
-  antes de codar.
+- Fase 4 (v1.0.0): começar pelas 5 execuções por cenário, que a medição da Fase 3 mostrou serem
+  necessárias. Mostrar o plano e esperar o ok antes de codar.
