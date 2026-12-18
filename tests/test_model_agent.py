@@ -100,6 +100,17 @@ def test_server_failure_gives_no_verdict(model_server, tmp_path, reply):
         record(LOST_ACK, "model", tmp_path / "calendar.db")
 
 
+@pytest.mark.parametrize(
+    "usage",
+    [{}, {"total_tokens": 110}, {"prompt_tokens": 100}, {"completion_tokens": 10}],
+)
+def test_missing_token_count_is_not_recorded_as_zero(model_server, tmp_path, usage):
+    status, body = DONE
+    model_server.replies = [(status, {**body, "usage": usage})]
+    with pytest.raises(ModelUnavailable):
+        record(LOST_ACK, "model", tmp_path / "calendar.db")
+
+
 def test_missing_server_gives_no_verdict(monkeypatch, tmp_path):
     # Port 0 never accepts connections.
     monkeypatch.setenv("TRACEVERDICT_MODEL_URL", "http://127.0.0.1:0/v1")

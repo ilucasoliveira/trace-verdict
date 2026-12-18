@@ -117,7 +117,7 @@ def record(
         return run_and_judge(scenario, client, act, path)
 
     version = {"model": model or model_name(), "prompt": prompt}
-    usage = Usage()
+    usage = Usage(prompt_tokens=0, completion_tokens=0)
     started = perf_counter()
     trace = run_and_judge(
         scenario, client, partial(act, **version, tokens=usage), path, **version

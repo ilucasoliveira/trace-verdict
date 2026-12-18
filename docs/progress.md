@@ -101,6 +101,10 @@
   sem veredito. Três testes novos em `tests/test_manifest.py`. 505 testes no total. Commit local na branch
   `fix/compare-incomplete-batch`, criada a partir de `test/others-unchanged`.
 
+- Auditoria, item M1: resposta do modelo sem uma das contagens de tokens vira erro de infraestrutura, e não
+  custo zero. Um teste novo com quatro casos em `tests/test_model_agent.py`. 509 testes no total. Commit local
+  na branch `fix/missing-token-count`, criada a partir de `fix/compare-incomplete-batch`.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -108,7 +112,8 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria, item M1: contagem de tokens ausente vira custo zero. Falta o "ok" do Lucas no plano.
+- Auditoria, item M2: aumentar `--repeat` depois de editar um cenário mistura dois testes no mesmo lote.
+  Falta o "ok" do Lucas no plano.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.

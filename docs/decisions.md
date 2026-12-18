@@ -248,6 +248,9 @@
 - Alternativa descartada: converter em dinheiro. O modelo é local e não tem preço.
 - Se o servidor não informa os tokens, a execução vira erro de infraestrutura: custo desconhecido não
   pode aparecer como zero. Ollama e llama.cpp informam.
+- As duas contagens (`prompt_tokens` e `completion_tokens`) são obrigatórias, na resposta do servidor e no
+  rastro. O zero só existe no início da soma, escrito à mão em `replay.py`. Alternativa descartada: valor
+  padrão zero no modelo, que aceitava `"usage": {}` como custo zero.
 - Limite: tokens gastos numa execução que terminou em erro de infraestrutura não entram na conta.
 
 ## p95 pela posição mais próxima, só das tarefas aprovadas

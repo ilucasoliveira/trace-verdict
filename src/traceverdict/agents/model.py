@@ -74,13 +74,15 @@ class Choice(BaseModel):
 
 
 class Tokens(BaseModel):
-    prompt_tokens: NonNegativeInt = 0
-    completion_tokens: NonNegativeInt = 0
+    """Both counts are required: a missing one must not be reported as zero cost."""
+
+    prompt_tokens: NonNegativeInt
+    completion_tokens: NonNegativeInt
 
 
 class Reply(BaseModel):
     choices: list[Choice] = Field(min_length=1)
-    usage: Tokens  # Required: a missing count must not be reported as zero cost.
+    usage: Tokens
 
 
 def model_name() -> str:
