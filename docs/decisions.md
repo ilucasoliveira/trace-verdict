@@ -365,6 +365,16 @@
 - Limite: a regra é rígida. Uma falha rara que a base também teria, mas não mostrou em N tentativas,
   bloqueia do mesmo jeito.
 
+## `compare` recusa lote com execuções pendentes
+- O que: se uma das duas versões ainda tem execução pendente no lote, o comando para com código 2 e diz
+  quantas faltam. Tentativas com erro de infraestrutura não bloqueiam, mas aparecem contadas por versão.
+- Por quê: a regressão pode estar numa execução que ainda não aconteceu. Antes, um lote pela metade dava
+  `regressed: 0` e código 0, e o mesmo lote terminado dava 1 regressão.
+- Pendências de outras versões do lote não bloqueiam, porque não entram na comparação.
+- Alternativa descartada: só avisar e sair com 0. Num CI, quem decide é o código de saída.
+- Limite: com erro de infraestrutura, o código de saída continua vindo só das execuções julgadas. Recusar
+  também nesse caso deixaria o lote sem comparação enquanto uma falha do servidor se repetisse.
+
 ## Resultado de 5 repetições publicado por sessão, não só no total
 - O que: `v1` passou em 32 de 100 e `v2` em 56 de 100. O lote foi interrompido na execução 82 e
   retomado depois de o servidor do modelo reiniciar. Antes: 1 de 41 contra 18 de 41. Depois: 31 de 59

@@ -253,7 +253,8 @@ uv run traceverdict compare naive reconciling --batch nightly
 ```
 
 Run the same command again to continue a batch. Finished runs are kept, interrupted ones start over,
-and runs without a verdict are tried again. It exits with 1 while any run has no verdict. Each worker
+and runs without a verdict are tried again. It exits with 1 while any run has no verdict. `compare`
+refuses a batch while either version has pending runs, and counts the runs without a verdict. Each worker
 holds a row lock during its run. If the process dies, PostgreSQL releases the lock. The calendar of
 each run is still a disposable SQLite file.
 

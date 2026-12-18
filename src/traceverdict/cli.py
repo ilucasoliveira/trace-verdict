@@ -21,6 +21,7 @@ from traceverdict.manifest import (
     results,
     run_next,
     versions_of,
+    without_verdict,
 )
 from traceverdict.package import read_package, write_package
 from traceverdict.reduce import reduce
@@ -128,13 +129,27 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             parser.error(f"no scenario {args.scenario_id} in {CASES}")
         return _run_mcp(cases[args.scenario_id])
     if args.command == "compare":
+        unjudged = {}
         try:
+            if args.batch:
+                with connect() as db:
+                    # A regression may be in a run that has not happened yet.
+                    if left := pending(db, args.batch, [args.base, args.candidate]):
+                        raise ValueError(
+                            f"batch {args.batch} has {left} pending runs of these "
+                            "versions; finish it before comparing"
+                        )
+                    for name in [args.base, args.candidate]:
+                        unjudged[name] = without_verdict(db, args.batch, name)
             base = _version(args.base, args.batch)
             candidate = _version(args.candidate, args.batch)
             comparison = compare(base, candidate)
         except ValueError as error:
             parser.error(str(error))
         print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
+        for name, count in unjudged.items():
+            if count:
+                print(f"  {name} runs without a verdict: {count}")
         # Only the pairs, so both sides paid for the same work.
         for name, runs in [(args.base, base), (args.candidate, candidate)]:
             paired = [

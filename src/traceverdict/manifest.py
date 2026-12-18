@@ -170,9 +170,24 @@ def results(
     return runs
 
 
-def pending(db: psycopg.Connection, batch: str) -> int:
+def pending(
+    db: psycopg.Connection, batch: str, versions: list[str] | None = None
+) -> int:
+    """Count the runs still to do, in the whole batch or only in these versions."""
     query = "SELECT count(*) FROM runs WHERE batch = %s AND status = 'pending'"
-    return db.execute(query, (batch,)).fetchone()["count"]
+    if versions is None:
+        return db.execute(query, (batch,)).fetchone()["count"]
+    query += " AND version = ANY(%s)"
+    return db.execute(query, (batch, versions)).fetchone()["count"]
+
+
+def without_verdict(db: psycopg.Connection, batch: str, version: str) -> int:
+    """Count the attempts of one version that ended in an infrastructure error."""
+    query = (
+        "SELECT count(*) FROM runs "
+        "WHERE batch = %s AND version = %s AND status = 'error'"
+    )
+    return db.execute(query, (batch, version)).fetchone()["count"]
 
 
 def versions_of(db: psycopg.Connection, batch: str) -> list[str]:

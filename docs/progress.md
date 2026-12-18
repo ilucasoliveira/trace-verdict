@@ -97,6 +97,10 @@
   e evento de Beto com outro horário). O código não mudou. 502 testes no total. Commit local na branch
   `test/others-unchanged`.
 
+- Auditoria, item A1: `compare --batch` recusa lote com execuções pendentes (código 2) e conta as tentativas
+  sem veredito. Três testes novos em `tests/test_manifest.py`. 505 testes no total. Commit local na branch
+  `fix/compare-incomplete-batch`, criada a partir de `test/others-unchanged`.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -104,7 +108,7 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria, item A1: `compare --batch` aprova um lote incompleto sem avisar. Falta o "ok" do Lucas no plano.
+- Auditoria, item M1: contagem de tokens ausente vira custo zero. Falta o "ok" do Lucas no plano.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.

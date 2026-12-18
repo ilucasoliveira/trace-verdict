@@ -13,7 +13,7 @@ from scripted_model import RECONCILES, RETRIES, use_raw
 
 from traceverdict import manifest
 from traceverdict.cli import main
-from traceverdict.manifest import connect, pending, results
+from traceverdict.manifest import connect, pending, plan, results, run_next
 from traceverdict.replay import load_trace, record
 from traceverdict.scenario import load
 
@@ -87,6 +87,50 @@ def test_repeated_batch_is_compared_on_every_attempt(capsys):
     assert "fixed: 31 (" in output
     assert "both passed: 9 (" in output
     assert "unstable: 0\n" in output
+
+
+def test_unfinished_batch_is_not_compared(workspace, capsys):
+    # The first scenario passes on both sides; the regression is in the second.
+    scenarios = {
+        id: load(workspace / "cases" / f"{id}.json")
+        for id in ["afternoon_meeting", "lost_ack_once"]
+    }
+    command = ["compare", "reconciling", "naive", "--batch", "first"]
+    with connect() as db:
+        plan(db, "first", ["naive", "reconciling"], scenarios)
+        run_next(db, "first")
+        run_next(db, "first")
+        with pytest.raises(SystemExit) as error:
+            main(command)
+        assert error.value.code == 2
+        assert "batch first has 2 pending runs" in capsys.readouterr().err
+
+        while run_next(db, "first"):
+            pass
+    assert main(command) == 1
+    assert "regressed: 1 (lost_ack_once)" in capsys.readouterr().out
+
+
+def test_pending_runs_of_other_versions_do_not_block_a_comparison(one_case, capsys):
+    main(["batch", "first", "naive", "reconciling"])
+    scenarios = {"lost_ack_once": load(Path("cases/lost_ack_once.json"))}
+    with connect() as db:
+        plan(db, "first", ["v1"], scenarios)
+        plan(db, "second", ["naive"], scenarios)
+        assert pending(db, "first") == 1
+    assert main(["compare", "naive", "reconciling", "--batch", "first"]) == 0
+    assert "without a verdict" not in capsys.readouterr().out
+
+
+def test_comparison_shows_attempts_without_a_verdict(model_server, one_case, capsys):
+    model_server.replies = [*RECONCILES, (500, {})]
+    assert main(["batch", "first", "reconciling", "v1", "--repeat", "2"]) == 1
+    capsys.readouterr()
+    assert main(["compare", "reconciling", "scripted-v1", "--batch", "first"]) == 0
+    output = capsys.readouterr().out
+    assert "both passed: 1 (lost_ack_once)" in output
+    assert "scripted-v1 runs without a verdict: 1" in output
+    assert "reconciling runs without a verdict" not in output
 
 
 def test_repeated_batch_is_not_exported_by_one_attempt(tmp_path, capsys):
