@@ -115,6 +115,11 @@
   testes no total. Commit local na branch `fix/version-name-collision`, criada a partir de
   `fix/edited-scenario-in-batch`.
 
+- Auditoria, item M4: `reduce` só aceita um rastro menor se a reunião continuar presente no horário novo, ou
+  continuar ausente dele, além das mesmas invariantes. Sem chamadas, o texto é "same result as doing
+  nothing". Três casos novos em `tests/test_reduce.py`. 519 testes no total. Commit local na branch
+  `fix/reduce-keeps-reason`, criada a partir de `fix/version-name-collision`.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -122,7 +127,7 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria, item M4: o `reduce` pode trocar o motivo da falha. Falta o "ok" do Lucas no plano.
+- Auditoria, item M5: regras centrais sem teste que perceba a quebra. Falta o plano e o "ok" do Lucas.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.

@@ -33,25 +33,9 @@ class RescheduleContract(BaseModel):
         self, initial: list[Booking], final: list[Booking]
     ) -> list[Invariant]:
         """Return the broken invariants; an empty list means the contract holds."""
-        others_before = [
-            b
-            for b in initial
-            if b.status == "active"
-            and (b.owner, b.title, b.start) != (self.owner, self.title, self.old_start)
-        ]
-        other_ids = {b.id for b in others_before}
-
-        # Owner is not used to select the meeting, so a wrong owner stays visible.
-        meeting = []
-        others_after = []
-        for b in final:
-            if b.status != "active":
-                continue
-            if b.title == self.title and b.id not in other_ids:
-                meeting.append(b)
-            else:
-                others_after.append(b)
-
+        others_before = self._others(initial)
+        meeting = self.meeting(initial, final)
+        others_after = [b for b in final if b.status == "active" and b not in meeting]
         starts = [b.start for b in meeting]
         checks = {
             Invariant.ONE_AT_NEW_TIME: starts.count(self.new_start) == 1,
@@ -61,6 +45,24 @@ class RescheduleContract(BaseModel):
             Invariant.CORRECT_OWNER: all(b.owner == self.owner for b in meeting),
         }
         return [invariant for invariant, holds in checks.items() if not holds]
+
+    def meeting(self, initial: list[Booking], final: list[Booking]) -> list[Booking]:
+        """Return every active booking of the requested meeting, copies included."""
+        other_ids = {b.id for b in self._others(initial)}
+        # Owner is not used to select the meeting, so a wrong owner stays visible.
+        return [
+            b
+            for b in final
+            if b.status == "active" and b.title == self.title and b.id not in other_ids
+        ]
+
+    def _others(self, initial: list[Booking]) -> list[Booking]:
+        return [
+            b
+            for b in initial
+            if b.status == "active"
+            and (b.owner, b.title, b.start) != (self.owner, self.title, self.old_start)
+        ]
 
 
 def _by_id(bookings: list[Booking]) -> list[Booking]:

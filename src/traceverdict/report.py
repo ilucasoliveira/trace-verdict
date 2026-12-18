@@ -79,7 +79,7 @@ def describe_usage(traces: list[Trace]) -> str:
 def describe_calls(trace: Trace) -> str:
     """One line per call, as left by reduce."""
     if not trace.calls:
-        return "  (no calls: the agent never did the task)"
+        return "  (no calls: same result as doing nothing)"
     lines = []
     for call in trace.calls:
         fields = call.model_dump(

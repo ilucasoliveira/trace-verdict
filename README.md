@@ -51,7 +51,8 @@ exits with 1 when the result differs from the recording, and with 2 when there i
 ### Reduce a failure
 
 `reduce` removes one call at a time, replays the rest on a fresh database and keeps the shorter
-sequence while it breaks exactly the same invariants:
+sequence while it fails for the same reason. That means exactly the same broken invariants, and the
+meeting still present at the new time, or still missing from it:
 
 ```sh
 uv run traceverdict reduce lost_ack_twice naive

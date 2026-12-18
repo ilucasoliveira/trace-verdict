@@ -426,6 +426,19 @@
 - Fora: reduzir a agenda inicial e o número de confirmações perdidas. O segundo muda a reação do agente,
   então exigiria rodá-lo de novo.
 
+## Redução: o motivo da falha também precisa ser o mesmo
+- O que: além das mesmas invariantes, `reduce` exige que a reunião continue presente no horário novo, ou
+  continue ausente dele. Sem chamadas, o texto passa a ser "same result as doing nothing".
+- Por quê: `one_at_new_time` quebra com zero reservas e também com duas. Como os ids mudam quando um
+  `create` sai, a redução podia trocar um motivo pelo outro e explicar a falha errada no pacote do PR.
+- O texto antigo dizia que o agente nunca fez a tarefa. Era falso quando ele criava e depois cancelava.
+- Quem decide o que é "a reunião" é o contrato (`RescheduleContract.meeting`), para a redução e o veredito
+  não terem duas regras diferentes.
+- Alternativa descartada: exigir o número exato de reservas. Três cópias não poderiam virar duas, e a
+  redução guardaria um `create` que não é preciso para mostrar a duplicata.
+- Limite: `others_unchanged` também cobre motivos diferentes (evento alterado, a mais ou a menos), e a
+  redução ainda não os separa.
+
 ## Benchmark de regressões fora de `cases/`
 
 - Cada par é `cenário + cliente + invariantes esperadas`, em `benchmark/regressions.json` e
