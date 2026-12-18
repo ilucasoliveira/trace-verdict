@@ -97,6 +97,21 @@ def test_undone_work_is_not_described_as_never_done(tmp_path):
     assert describe_calls(reduced) == "  (no calls: same result as doing nothing)"
 
 
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("x\x1b[2J\nrun 1 of 1: PASS", "x [2J run 1 of 1: PASS"),
+        ("Reunião às 11h", "Reunião às 11h"),
+    ],
+    ids=["hostile", "accented"],
+)
+def test_title_cannot_forge_a_line_of_the_report(title, shown):
+    trace = load_trace(NAIVE)
+    trace.calls = [trace.calls[1].model_copy(update={"title": title})]
+    expected = f"  create owner=Ana title={shown} start=2026-01-05T11:00:00"
+    assert describe_calls(trace) == expected
+
+
 def test_trace_that_is_not_reproduced_is_rejected():
     trace = load_trace(NAIVE)
     trace.violations = [Invariant.CORRECT_OWNER]

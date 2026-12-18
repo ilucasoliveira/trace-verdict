@@ -40,6 +40,7 @@ from traceverdict.report import (
     describe_calls,
     describe_repeats,
     describe_usage,
+    printable,
     summarize,
 )
 from traceverdict.scenario import CASES, CONTROLS, Scenario, load
@@ -219,7 +220,7 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         try:
             traces = read_package(Path(args.scenario_id))
         except ValueError as error:
-            parser.error(str(error))
+            parser.error(printable(str(error)))  # It may quote the package.
         return _replay([(f"{name} ({t.version})", t) for name, t in traces.items()])
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
@@ -415,8 +416,7 @@ def _replay(traces: list[tuple[str, Trace]]) -> int:
             if replayed.client == "mcp"
             else "(gave up without an answer)"
         )
-        answer = "".join(c if c.isprintable() else " " for c in answer)
         print(f"{name}: {outcome}")
-        print(f"  agent said: {answer}")
+        print(f"  agent said: {printable(answer)}")
         print(f"  verdict: {f'FAIL ({broken})' if broken else 'PASS'}")
     return 0 if all_reproduced else 1

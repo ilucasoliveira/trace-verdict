@@ -131,8 +131,11 @@
   recusa ids repetidos ou fora de 64 bits. Nove casos novos em `tests/test_scenarios.py` e
   `tests/test_reproduction.py`. 537 testes no total. Commit local na branch `fix/package-limits`, criada a
   partir de `test/central-rules`.
-  - Achado novo, sem correção: o nome de um campo desconhecido no zip chega à mensagem de erro com caracteres
-    de controle. É o mesmo problema do item B7, então cabe corrigir junto.
+
+- Auditoria, item B7: textos do rastro não controlam mais o terminal no `reduce` nem no erro de leitura de um
+  `.zip` (achado do M6). A limpeza fica em `printable` (`src/traceverdict/report.py`), que o `replay` também usa.
+  Três casos novos em `tests/test_reduce.py` e `tests/test_reproduction.py`. 540 testes no total. Commit local
+  na branch `fix/printable-text`, criada a partir de `fix/package-limits`.
 
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
@@ -142,9 +145,9 @@
 
 ## Próximo passo
 - Auditoria: os itens altos e médios terminaram. Faltam os baixos, na seção "Baixo" de `docs/audit.md`
-  (arquivo local, fora do git). Sugestão: começar pelo B7 junto com o achado novo do M6. Falta o plano e o
-  "ok" do Lucas.
-  - Criar a branch nova a partir de `fix/package-limits`, que já contém os itens A2, A1 e M1 a M6.
+  (arquivo local, fora do git), menos o B7, que já foi corrigido. Sugestão: B6 (arquivo inválido vira
+  traceback) junto com o B4 (configuração inválida). Falta o plano e o "ok" do Lucas.
+  - Criar a branch nova a partir de `fix/printable-text`, que já contém os itens A2, A1, M1 a M6 e B7.
   - Os números de linha da auditoria são do commit `f89d80f` e podem ter mudado.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga

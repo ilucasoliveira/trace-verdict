@@ -193,3 +193,12 @@ def test_text_of_a_package_cannot_control_the_terminal(files, tmp_path, capsys):
     output = capsys.readouterr().out
     assert "fake" in output
     assert "\x1b" not in output
+
+
+def test_error_about_a_package_cannot_control_the_terminal(files, tmp_path, capsys):
+    hostile = files["trace.json"].replace("{", r'{"\u001b[2J\nfake": 1,', 1)
+    path = pack(tmp_path / "hostile.zip", files | {"trace.json": hostile})
+    error = rejected(["replay", path], capsys)
+    assert "fake" in error
+    assert "\x1b" not in error
+    assert "\nfake" not in error
