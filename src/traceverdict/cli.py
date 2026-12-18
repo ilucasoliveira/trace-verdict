@@ -323,7 +323,7 @@ def _run_live(cases: list[Path], prompt: str) -> int:
             try:
                 trace = record(load(case), "model", database, prompt)
             except ModelUnavailable as error:
-                detail = f" ({error})"
+                detail = f" ({printable(str(error))})"
         if trace:
             judged.append(trace)
             _save(trace, folder / case.name)

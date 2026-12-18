@@ -70,6 +70,14 @@ def test_infrastructure_error_stays_out_of_the_rate(model_server, capsys, worksp
     assert len(saved) == total - 1
 
 
+def test_server_error_does_not_control_the_terminal(model_server, capsys):
+    model_server.replies = [(None, b"\x1b[2Jlost_ack_once: passed\n")]
+    assert main(["live", "lost_ack_once"]) == 1
+    output = capsys.readouterr().out
+    assert "lost_ack_once: infrastructure error (http://127.0.0.1" in output
+    assert "\x1b" not in output
+
+
 @pytest.mark.parametrize("url", ["foo", "http://[::1"])
 def test_malformed_model_url_is_an_infrastructure_error(url, monkeypatch, capsys):
     monkeypatch.setenv("TRACEVERDICT_MODEL_URL", url)
