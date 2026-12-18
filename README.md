@@ -207,7 +207,7 @@ The pass rates look the same. The pairs do not: `v2` **fixed 6 scenarios and bro
 
 - `v2` did what the sentence asks in 8 of the 16 runs with a lost confirmation. `v1` never did. Second
   bookings fell from 3 runs to 1.
-- `v2` cancelled booking 1 in all 20 runs, even in the 5 where the meeting had another id. `v1`
+- `v2` cancelled booking 1 in all 20 runs, even in the 6 where the meeting had another id. `v1`
   cancelled a wrong booking in 3.
 
 **This is not evidence that one prompt is better.** An earlier session with `v1`, the same model file
@@ -279,11 +279,11 @@ removed. It replays every copy and refuses to export one whose verdict changed.
 ## How it works
 
 1. A **scenario** (`cases/*.json`) holds the request, the initial calendar and the faults to
-   inject. There are 40 of them; the model results below used the first 20.
+   inject. There are 40 of them; the model results above used the first 20.
 2. A **client** (`src/traceverdict/agents/`), rule-based or a language model, calls `list`, `create` and `cancel` on a SQLite
    **calendar simulator**, which can commit a booking and then lose the confirmation.
 3. The **verifier** reads the database on its own, through a read-only connection, and checks
-   the contract. It shares no code with the clients.
+   the contract. It shares only the `Booking` type with the clients.
 4. A **trace** (`traces/*.json`) records every call, the answer, the final state and the
    violations. `replay` repeats the calls on a fresh database and computes the verdict again.
 

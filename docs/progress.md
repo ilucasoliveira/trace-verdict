@@ -137,6 +137,18 @@
   Três casos novos em `tests/test_reduce.py` e `tests/test_reproduction.py`. 540 testes no total. Commit local
   na branch `fix/printable-text`, criada a partir de `fix/package-limits`.
 
+- Auditoria, os outros itens baixos, um commit local por branch, cada uma criada a partir da anterior. 562
+  testes no total, com PostgreSQL. Os testes novos falham no código antigo.
+  - `fix/invalid-input` (B6 e B4): arquivo inválido sai com código 2 e o nome do arquivo, sem traceback. URL
+    malformada do modelo é erro de infraestrutura, e a do banco não aparece na mensagem.
+  - `fix/contradictory-scenario` (B5): cenário com horário novo igual ao antigo é recusado.
+  - `fix/reused-key` (B2): chave repetida com outros dados dá `KeyReused`. Gravar, repetir e anonimizar a
+    chave agora têm teste.
+  - `fix/unknown-api-field` (B3): `POST /runs` recusa campo desconhecido com 422.
+  - `fix/benchmark-roles` (B8): regressão sem `expected`, ou controle com ele, sai com código 2.
+  - `fix/concurrent-setup` (B1): uma trava do PostgreSQL protege criar a tabela, migrar e planejar.
+  - `docs/readme-facts` (B9): três frases do README corrigidas.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -144,11 +156,9 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Auditoria: os itens altos e médios terminaram. Faltam os baixos, na seção "Baixo" de `docs/audit.md`
-  (arquivo local, fora do git), menos o B7, que já foi corrigido. Sugestão: B6 (arquivo inválido vira
-  traceback) junto com o B4 (configuração inválida). Falta o plano e o "ok" do Lucas.
-  - Criar a branch nova a partir de `fix/printable-text`, que já contém os itens A2, A1, M1 a M6 e B7.
-  - Os números de linha da auditoria são do commit `f89d80f` e podem ter mudado.
+- Auditoria: todos os itens terminaram. Falta o Lucas revisar, fazer o push e juntar na `main`. A branch
+  `docs/readme-facts` contém todos os commits, desde o item A2.
+- Depois disso, decidir se sai uma versão 1.1.1 com as correções.
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
