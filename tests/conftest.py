@@ -20,6 +20,9 @@ def model_server(monkeypatch):
             body = self.rfile.read(int(self.headers["Content-Length"]))
             server.requests.append(json.loads(body))
             status, reply = server.replies.pop(0)
+            if isinstance(reply, bytes):  # A server that does not speak HTTP.
+                self.wfile.write(reply)
+                return
             self.send_response(status)
             self.end_headers()
             self.wfile.write(json.dumps(reply).encode())

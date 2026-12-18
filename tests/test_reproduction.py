@@ -7,7 +7,7 @@ import pytest
 from traceverdict import package
 from traceverdict.cli import main
 from traceverdict.package import read_package, write_package
-from traceverdict.replay import load_trace
+from traceverdict.replay import ListCall, load_trace
 
 ROOT = Path(__file__).parent.parent
 TRACES = ROOT / "traces"
@@ -80,6 +80,14 @@ def test_report_shows_the_state_and_the_needed_calls(files):
     assert "replay correct.zip" in report
 
 
+def test_report_names_the_installed_version(tmp_path, monkeypatch):
+    monkeypatch.setattr(package, "version", lambda name: f"9.9 of {name}")
+    path = tmp_path / "failure.zip"
+    write_package(path, "lost_ack_twice", [load_trace(FAILED)])
+    with ZipFile(path) as source:
+        assert b"TraceVerdict 9.9 of traceverdict\n" in source.read("REPORT.md")
+
+
 def test_package_has_no_personal_data(files):
     original = load_trace(FAILED)
     private = {b.owner for b in original.final} | {b.title for b in original.final}
@@ -91,9 +99,13 @@ def test_package_has_no_personal_data(files):
 
 def test_first_failed_run_is_packed_and_the_others_are_counted(tmp_path):
     passed, failed = load_trace(PASSED), load_trace(FAILED)
+    later = load_trace(TRACES / "lost_ack_once.naive.json")
+    assert len(later.calls) != len(failed.calls)
     path = tmp_path / "failure.zip"
-    write_package(path, "lost_ack_twice", [passed, failed, failed])
-    assert read_package(path)["trace.json"].violations == failed.violations
+    write_package(path, "lost_ack_twice", [passed, failed, later])
+    packed = read_package(path)["trace.json"]
+    assert packed.violations == failed.violations
+    assert len(packed.calls) == len(failed.calls)
     with ZipFile(path) as source:
         assert b"Failed runs: 2 of 3" in source.read("REPORT.md")
 
@@ -142,6 +154,50 @@ def test_cli_rejects_a_broken_package(files, tmp_path, monkeypatch, capsys):
     assert "larger than 100" in rejected(["replay", pack(path, files)], capsys)
 
 
+def big_trace(bookings, calls):
+    trace = load_trace(FAILED)
+    other = trace.scenario.initial[1]
+    missing = range(bookings - len(trace.scenario.initial))
+    trace.scenario.initial += [
+        other.model_copy(update={"id": 100 + i}) for i in missing
+    ]
+    trace.calls += [ListCall()] * (calls - len(trace.calls))
+    return trace
+
+
+def test_package_at_the_limits_is_read(files, tmp_path):
+    trace = big_trace(100, 1_000)
+    text = trace.model_dump_json()
+    path = pack(tmp_path / "big.zip", files | {"trace.json": text})
+    assert read_package(Path(path))["trace.json"] == trace
+
+
+@pytest.mark.parametrize(
+    ("bookings", "calls", "message"),
+    [(101, 5, "more than 100 bookings"), (2, 1_001, "more than 1000 calls")],
+)
+def test_trace_too_long_to_replay_is_refused(
+    files, tmp_path, capsys, bookings, calls, message
+):
+    trace = big_trace(bookings, calls)
+    for name in ("trace.json", "reduced.json"):
+        path = pack(tmp_path / "big.zip", files | {name: trace.model_dump_json()})
+        assert message in rejected(["replay", path], capsys)
+
+    new = tmp_path / "new.zip"
+    with pytest.raises(ValueError, match=message):
+        write_package(new, "lost_ack_twice", [trace])
+    assert not new.exists()
+
+
+def test_package_with_a_repeated_id_is_refused(files, tmp_path, capsys):
+    trace = load_trace(FAILED)
+    trace.scenario.initial[1].id = trace.scenario.initial[0].id
+    text = trace.model_dump_json()
+    path = pack(tmp_path / "repeated.zip", files | {"trace.json": text})
+    assert "same id" in rejected(["replay", path], capsys)
+
+
 def test_text_of_a_package_cannot_control_the_terminal(files, tmp_path, capsys):
     hostile = files["trace.json"].replace('"removed"', r'"\u001b[2Jfake"')
     path = pack(tmp_path / "hostile.zip", files | {"trace.json": hostile})
@@ -149,3 +205,12 @@ def test_text_of_a_package_cannot_control_the_terminal(files, tmp_path, capsys):
     output = capsys.readouterr().out
     assert "fake" in output
     assert "\x1b" not in output
+
+
+def test_error_about_a_package_cannot_control_the_terminal(files, tmp_path, capsys):
+    hostile = files["trace.json"].replace("{", r'{"\u001b[2J\nfake": 1,', 1)
+    path = pack(tmp_path / "hostile.zip", files | {"trace.json": hostile})
+    error = rejected(["replay", path], capsys)
+    assert "fake" in error
+    assert "\x1b" not in error
+    assert "\nfake" not in error

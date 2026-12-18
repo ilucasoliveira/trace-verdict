@@ -46,12 +46,13 @@ reconciling: reproduced
 ```
 
 `replay` exits with 0 when the recorded run is reproduced, even if the verdict is FAIL. It
-exits with 1 when the result differs from the recording, and with 2 when there is no trace.
+exits with 1 when the result differs from the recording, and with 2 when a trace is missing or invalid.
 
 ### Reduce a failure
 
 `reduce` removes one call at a time, replays the rest on a fresh database and keeps the shorter
-sequence while it breaks exactly the same invariants:
+sequence while it fails for the same reason. That means exactly the same broken invariants, and the
+meeting still present at the new time, or still missing from it:
 
 ```sh
 uv run traceverdict reduce lost_ack_twice naive
@@ -122,7 +123,9 @@ uv run traceverdict live --prompt v2     # the other version of the system promp
 ```
 
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
-`TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`.
+`TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`. Symbols in the
+model name become `-` in the version name. If another model already has that version name, `live` and
+`batch` stop with an error instead of mixing the two.
 
 ### An outside agent over MCP
 
@@ -204,7 +207,7 @@ The pass rates look the same. The pairs do not: `v2` **fixed 6 scenarios and bro
 
 - `v2` did what the sentence asks in 8 of the 16 runs with a lost confirmation. `v1` never did. Second
   bookings fell from 3 runs to 1.
-- `v2` cancelled booking 1 in all 20 runs, even in the 5 where the meeting had another id. `v1`
+- `v2` cancelled booking 1 in all 20 runs, even in the 6 where the meeting had another id. `v1`
   cancelled a wrong booking in 3.
 
 **This is not evidence that one prompt is better.** An earlier session with `v1`, the same model file
@@ -253,9 +256,12 @@ uv run traceverdict compare naive reconciling --batch nightly
 ```
 
 Run the same command again to continue a batch. Finished runs are kept, interrupted ones start over,
-and runs without a verdict are tried again. It exits with 1 while any run has no verdict. Each worker
-holds a row lock during its run. If the process dies, PostgreSQL releases the lock. The calendar of
-each run is still a disposable SQLite file.
+and runs without a verdict are tried again. If a scenario was edited since, a batch still finishes with
+the copy it saved, but refuses to add runs of it. It exits with 1 while any run has no verdict. `compare`
+refuses a batch while either version has pending runs, counts the runs without a verdict, and lists the
+scenarios where one version has more attempts than the other. Each worker holds a row lock during its
+run. If the process dies, PostgreSQL releases the lock. The calendar of each run is still a disposable
+SQLite file.
 
 `TRACEVERDICT_DATABASE_URL` points to another database. Without one, the tests that need it are skipped.
 
@@ -274,11 +280,11 @@ removed. It replays every copy and refuses to export one whose verdict changed.
 ## How it works
 
 1. A **scenario** (`cases/*.json`) holds the request, the initial calendar and the faults to
-   inject. There are 40 of them; the model results below used the first 20.
+   inject. There are 40 of them; the model results above used the first 20.
 2. A **client** (`src/traceverdict/agents/`), rule-based or a language model, calls `list`, `create` and `cancel` on a SQLite
    **calendar simulator**, which can commit a booking and then lose the confirmation.
 3. The **verifier** reads the database on its own, through a read-only connection, and checks
-   the contract. It shares no code with the clients.
+   the contract. It shares only the `Booking` type with the clients.
 4. A **trace** (`traces/*.json`) records every call, the answer, the final state and the
    violations. `replay` repeats the calls on a fresh database and computes the verdict again.
 
@@ -314,7 +320,9 @@ Run both commands from the repository root.
   outside agent is recorded as the version `mcp`. If the server process is killed before the agent
   disconnects, nothing is saved and the previous trace stays.
 - `reduce` stops when no single call can be removed. A shorter sequence may still exist. It keeps
-  the initial calendar and the number of lost confirmations as they were.
+  the initial calendar and the number of lost confirmations as they were. Its time grows with the
+  square of the number of calls, and `package` uses it too: 50 repeated calls took 7 seconds and 200
+  took 106. The recorded runs have at most 5.
 - A package proves that its calls lead to its verdict, not that an agent really made those calls. It
   is judged by the installed version of the verifier, so a later contract may give another verdict.
 

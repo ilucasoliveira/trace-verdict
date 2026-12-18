@@ -13,8 +13,8 @@ from pydantic import BaseModel, Field, NonNegativeFloat
 
 from traceverdict.agents.model import Tokens, model_name
 from traceverdict.contract import Booking, Invariant
-from traceverdict.scenario import CLIENTS, Client, Scenario
-from traceverdict.simulator import AcknowledgementLost, Calendar
+from traceverdict.scenario import CLIENTS, Client, Scenario, read_json
+from traceverdict.simulator import AcknowledgementLost, Calendar, KeyReused
 from traceverdict.telemetry import span
 from traceverdict.verifier import read_state, verify
 
@@ -93,15 +93,22 @@ class RecordingCalendar(Calendar):
             super().cancel(id)
 
 
+class VersionTaken(Exception):
+    """Another model already has runs under this version name."""
+
+
 def version_name(client: Recorded, model: str | None, prompt: str | None) -> str:
-    """Name one version of an agent; it is also the folder of its live traces."""
+    """Name one version of an agent; it is also the folder of its live traces.
+
+    Two models may get the same name, so whoever saves runs checks for VersionTaken.
+    """
     if model is None:
         return client
     return re.sub(r"[^\w.]+", "-", f"{model}-{prompt}")
 
 
 def load_trace(path: Path) -> Trace:
-    return Trace.model_validate_json(path.read_bytes(), extra="forbid")
+    return read_json(Trace, path)
 
 
 def record(
@@ -117,7 +124,7 @@ def record(
         return run_and_judge(scenario, client, act, path)
 
     version = {"model": model or model_name(), "prompt": prompt}
-    usage = Usage()
+    usage = Usage(prompt_tokens=0, completion_tokens=0)
     started = perf_counter()
     trace = run_and_judge(
         scenario, client, partial(act, **version, tokens=usage), path, **version
@@ -140,7 +147,7 @@ def replay(trace: Trace, path: Path) -> Trace:
                         calendar.create(call.owner, call.title, call.start, call.key)
                     case CancelCall():
                         calendar.cancel(call.id)
-            except (AcknowledgementLost, LookupError, OverflowError):
+            except (AcknowledgementLost, KeyReused, LookupError, OverflowError):
                 pass  # The recorded calls already show how the client reacted.
         return trace.answer
 

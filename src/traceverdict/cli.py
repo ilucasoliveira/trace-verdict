@@ -7,43 +7,61 @@ from concurrent.futures import ThreadPoolExecutor, wait
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Event
+from typing import NoReturn
 
 import psycopg
+from psycopg.errors import InsufficientPrivilege
 
 from traceverdict.agents.model import PROMPTS, ModelUnavailable, model_name
 from traceverdict.benchmark import run_benchmark
 from traceverdict.compare import compare, describe
 from traceverdict.export import anonymize
 from traceverdict.manifest import (
+    ScenarioChanged,
     connect,
     pending,
     plan,
     results,
     run_next,
     versions_of,
+    without_verdict,
 )
 from traceverdict.package import read_package, write_package
 from traceverdict.reduce import reduce
-from traceverdict.replay import Trace, load_trace, record, replay, version_name
+from traceverdict.replay import (
+    Trace,
+    VersionTaken,
+    load_trace,
+    record,
+    replay,
+    version_name,
+)
 from traceverdict.report import (
     Outcome,
     classify,
     describe_calls,
     describe_repeats,
     describe_usage,
+    printable,
     summarize,
 )
-from traceverdict.scenario import CASES, CONTROLS, Scenario, load
+from traceverdict.scenario import CASES, CONTROLS, InvalidFile, Scenario, load
 from traceverdict.telemetry import configure
 
 TRACES = Path("traces")
 LIVE_TRACES = TRACES / "live"
 
 
+class _Parser(argparse.ArgumentParser):
+    def error(self, message: str) -> NoReturn:
+        # It may quote a file from someone else, which must not control the terminal.
+        super().error(printable(message))
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     # A model may answer with characters that a Windows console cannot print.
     sys.stdout.reconfigure(errors="replace")
-    parser = argparse.ArgumentParser(prog="traceverdict", description=__doc__)
+    parser = _Parser(prog="traceverdict", description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("record", help="run every scenario and rewrite its traces")
     commands.add_parser("benchmark", help="run known regressions and controls")
@@ -103,8 +121,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         configure()
     try:
         return _run(parser, args)
-    except psycopg.OperationalError as error:
+    # Not every psycopg.Error: the others would be a defect in this code.
+    except (psycopg.OperationalError, InsufficientPrivilege) as error:
         parser.error(f"manifest database failed: {error}")
+    except (InvalidFile, OSError) as error:
+        parser.error(str(error))
 
 
 def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
@@ -121,20 +142,45 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
             cases = [case for case in cases if case.stem == args.scenario_id]
         if not cases:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_live(cases, args.prompt)
+        try:
+            return _run_live(cases, args.prompt)
+        except VersionTaken as error:
+            parser.error(str(error))
     if args.command == "mcp":
         cases = {path.stem: path for path in CASES.glob("*.json")}
         if args.scenario_id not in cases:
             parser.error(f"no scenario {args.scenario_id} in {CASES}")
         return _run_mcp(cases[args.scenario_id])
     if args.command == "compare":
+        unjudged = {}
         try:
+            if args.batch:
+                with connect() as db:
+                    # A regression may be in a run that has not happened yet.
+                    if left := pending(db, args.batch, [args.base, args.candidate]):
+                        raise ValueError(
+                            f"batch {args.batch} has {left} pending runs of these "
+                            "versions; finish it before comparing"
+                        )
+                    for name in [args.base, args.candidate]:
+                        unjudged[name] = without_verdict(db, args.batch, name)
             base = _version(args.base, args.batch)
             candidate = _version(args.candidate, args.batch)
             comparison = compare(base, candidate)
         except ValueError as error:
             parser.error(str(error))
         print(f"{args.base} -> {args.candidate}\n{describe(comparison)}")
+        uneven = [
+            f"{id} {len(base[id])} -> {len(candidate[id])}"
+            for id in sorted(base.keys() & candidate.keys())
+            if len(base[id]) != len(candidate[id])
+        ]
+        if uneven:  # Always passing means less on the side with fewer attempts.
+            names = ", ".join(uneven)
+            print(f"  different number of attempts: {len(uneven)} ({names})")
+        for name, count in unjudged.items():
+            if count:
+                print(f"  {name} runs without a verdict: {count}")
         # Only the pairs, so both sides paid for the same work.
         for name, runs in [(args.base, base), (args.candidate, candidate)]:
             paired = [
@@ -147,7 +193,12 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
         scenarios = {path.stem: load(path) for path in CASES.glob("*.json")}
         if not scenarios:
             parser.error(f"no scenario to run in {CASES}")
-        return _run_batch(args.name, args.version, scenarios, args.workers, args.repeat)
+        try:
+            return _run_batch(
+                args.name, args.version, scenarios, args.workers, args.repeat
+            )
+        except (ScenarioChanged, VersionTaken) as error:
+            parser.error(str(error))
     if args.command == "export":
         try:
             runs = _version(args.version, args.batch)
@@ -255,9 +306,24 @@ def _record_all() -> int:
     return 0 if count else 1
 
 
+def _check_owner(folder: Path, model: str) -> None:
+    """Refuse a folder of live traces that belongs to another model."""
+    for path in folder.glob("*.json"):
+        try:
+            owner = load_trace(path).model
+        except ValueError:
+            continue  # An unreadable trace names no model; live may write it again.
+        if owner != model:
+            raise VersionTaken(
+                f"{folder} has traces of model {owner}; "
+                f"move them before running {model}"
+            )
+
+
 def _run_live(cases: list[Path], prompt: str) -> int:
     version = version_name("model", model_name(), prompt)
     folder = LIVE_TRACES / version
+    _check_owner(folder, model_name())
     folder.mkdir(parents=True, exist_ok=True)
     outcomes, judged = [], []
     for case in cases:
@@ -267,7 +333,7 @@ def _run_live(cases: list[Path], prompt: str) -> int:
             try:
                 trace = record(load(case), "model", database, prompt)
             except ModelUnavailable as error:
-                detail = f" ({error})"
+                detail = f" ({printable(str(error))})"
         if trace:
             judged.append(trace)
             _save(trace, folder / case.name)
@@ -369,8 +435,7 @@ def _replay(traces: list[tuple[str, Trace]]) -> int:
             if replayed.client == "mcp"
             else "(gave up without an answer)"
         )
-        answer = "".join(c if c.isprintable() else " " for c in answer)
         print(f"{name}: {outcome}")
-        print(f"  agent said: {answer}")
+        print(f"  agent said: {printable(answer)}")
         print(f"  verdict: {f'FAIL ({broken})' if broken else 'PASS'}")
     return 0 if all_reproduced else 1

@@ -34,7 +34,9 @@
 - O que: `create` aceita uma chave opcional. Chave repetida devolve a reserva já gravada.
 - Por quê: o banco decide de forma atômica, sem intervalo entre consultar e inserir.
 - Alternativa descartada: consultar se a chave existe e depois inserir.
-- Limite: repetir a chave com outros dados devolve a reserva antiga, sem erro.
+- Repetir a chave com outro dono, título ou horário dá `KeyReused`, e nada é gravado. Antes, o simulador
+  devolvia a reserva de outra pessoa como se fosse a pedida.
+- Limite: se a reserva foi cancelada depois, a chave devolve a reserva cancelada, e nada fica ativo.
 
 ## Cliente correto reconcilia consultando o estado
 - O que: quando a confirmação se perde, ele lista a agenda e procura uma reserva nova com o
@@ -195,6 +197,18 @@
 - Desde a Fase 3 há uma pasta por versão (`traces/live/<modelo>-<prompt>/`), então uma não apaga a
   outra.
 
+## Dois modelos com o mesmo nome de versão são recusados
+- O que: os símbolos do nome do modelo viram `-`, então `org/qwen` e `org:qwen` são ambos `org-qwen-v1`. Se
+  a versão já é de outro modelo, `batch` e `live` param com código 2, sem gravar nada. O `batch` olha só o
+  próprio lote, e o `live` olha a pasta da versão.
+- Por quê: no lote, o segundo modelo nunca rodava e o relatório mostrava o resultado do primeiro. No `live`,
+  um sobrescrevia os rastros do outro.
+- Alternativa descartada: um nome único por modelo, com um código no fim. Mudaria o nome das pastas e dos
+  lotes que já existem por causa de um caso raro.
+- Limite: a checagem é por versão. `org/qwen` com `v1` e `org:qwen` com `v2` ainda cabem no mesmo lote, com
+  nomes que parecem do mesmo modelo. O modelo exato está em cada rastro.
+- Um rastro ilegível na pasta não diz de que modelo é, então não impede o `live` de gravar de novo.
+
 ## Ollama é um serviço opcional do Compose
 - O que: `docker compose up` sobe só a API. `--profile live` acrescenta o servidor do modelo.
 - Por quê: os clientes de regras funcionam sem baixar gigabytes, e nada é instalado no Windows.
@@ -248,6 +262,9 @@
 - Alternativa descartada: converter em dinheiro. O modelo é local e não tem preço.
 - Se o servidor não informa os tokens, a execução vira erro de infraestrutura: custo desconhecido não
   pode aparecer como zero. Ollama e llama.cpp informam.
+- As duas contagens (`prompt_tokens` e `completion_tokens`) são obrigatórias, na resposta do servidor e no
+  rastro. O zero só existe no início da soma, escrito à mão em `replay.py`. Alternativa descartada: valor
+  padrão zero no modelo, que aceitava `"usage": {}` como custo zero.
 - Limite: tokens gastos numa execução que terminou em erro de infraestrutura não entram na conta.
 
 ## p95 pela posição mais próxima, só das tarefas aprovadas
@@ -273,7 +290,13 @@
   comando, `traceverdict batch <nome> <versões>`.
 - Por quê: é a mesma ideia de idempotência que o projeto cobra dos agentes. Repetir o pedido não
   duplica o trabalho.
-- O cenário é copiado para a linha. Editar `cases/` no meio não mistura dois testes no mesmo lote.
+- O cenário é copiado para a linha. Editar `cases/` no meio não mistura dois testes no mesmo lote: as
+  execuções já planejadas terminam com a cópia, e acrescentar execuções do cenário editado (mais
+  repetições ou outra versão) é recusado com código 2, sem gravar nada.
+- Alternativa descartada: usar a cópia antiga também nas execuções novas. A pessoa editou o cenário e
+  veria, sem aviso, o resultado do antigo.
+- Limite: qualquer mudança no conteúdo conta, até na descrição, como já acontece no `compare`. Dois
+  comandos `batch` ao mesmo tempo, com conteúdos diferentes, ainda podem escapar dessa checagem.
 - Alternativa descartada: comandos separados para criar e retomar, com um estado a mais para explicar.
 
 ## Rastro em coluna JSON, não JSONB
@@ -365,6 +388,16 @@
 - Limite: a regra é rígida. Uma falha rara que a base também teria, mas não mostrou em N tentativas,
   bloqueia do mesmo jeito.
 
+## `compare` recusa lote com execuções pendentes
+- O que: se uma das duas versões ainda tem execução pendente no lote, o comando para com código 2 e diz
+  quantas faltam. Tentativas com erro de infraestrutura não bloqueiam, mas aparecem contadas por versão.
+- Por quê: a regressão pode estar numa execução que ainda não aconteceu. Antes, um lote pela metade dava
+  `regressed: 0` e código 0, e o mesmo lote terminado dava 1 regressão.
+- Pendências de outras versões do lote não bloqueiam, porque não entram na comparação.
+- Alternativa descartada: só avisar e sair com 0. Num CI, quem decide é o código de saída.
+- Limite: com erro de infraestrutura, o código de saída continua vindo só das execuções julgadas. Recusar
+  também nesse caso deixaria o lote sem comparação enquanto uma falha do servidor se repetisse.
+
 ## Resultado de 5 repetições publicado por sessão, não só no total
 - O que: `v1` passou em 32 de 100 e `v2` em 56 de 100. O lote foi interrompido na execução 82 e
   retomado depois de o servidor do modelo reiniciar. Antes: 1 de 41 contra 18 de 41. Depois: 31 de 59
@@ -392,8 +425,23 @@
 - Limite: o resultado é mínimo só no sentido de que nenhuma chamada pode sair sozinha. Os ids criados
   mudam quando um `create` sai, então um `cancel` gravado pode passar a apontar para outra reserva. A
   reexecução julga o que de fato aconteceu.
+- Limite de tempo: dobrar as chamadas quadruplica o tempo. `package` levou 7 s com 50 chamadas e 106 s com
+  200. Os rastros gravados têm até 5. Se um agente em laço pelo MCP chegar a centenas, vale rever o ddmin.
 - Fora: reduzir a agenda inicial e o número de confirmações perdidas. O segundo muda a reação do agente,
   então exigiria rodá-lo de novo.
+
+## Redução: o motivo da falha também precisa ser o mesmo
+- O que: além das mesmas invariantes, `reduce` exige que a reunião continue presente no horário novo, ou
+  continue ausente dele. Sem chamadas, o texto passa a ser "same result as doing nothing".
+- Por quê: `one_at_new_time` quebra com zero reservas e também com duas. Como os ids mudam quando um
+  `create` sai, a redução podia trocar um motivo pelo outro e explicar a falha errada no pacote do PR.
+- O texto antigo dizia que o agente nunca fez a tarefa. Era falso quando ele criava e depois cancelava.
+- Quem decide o que é "a reunião" é o contrato (`RescheduleContract.meeting`), para a redução e o veredito
+  não terem duas regras diferentes.
+- Alternativa descartada: exigir o número exato de reservas. Três cópias não poderiam virar duas, e a
+  redução guardaria um `create` que não é preciso para mostrar a duplicata.
+- Limite: `others_unchanged` também cobre motivos diferentes (evento alterado, a mais ou a menos), e a
+  redução ainda não os separa.
 
 ## Benchmark de regressões fora de `cases/`
 
@@ -415,8 +463,15 @@
 - Sempre anonimiza, porque o PR pode ser público. O custo é perder a resposta do agente no pacote.
 - Num lote repetido, leva a primeira execução que falhou e o relatório diz quantas falharam.
 - O zip vem de outra pessoa, então é tratado como dado: só dois nomes fixos são lidos, nada é extraído
-  para o disco, e cada arquivo tem limite de 10 MB contado nos bytes lidos, não no cabeçalho. O texto da
+  para o disco, e cada arquivo tem limite de 1 MB contado nos bytes lidos, não no cabeçalho. O texto da
   resposta é impresso sem caracteres de controle.
+- Cada rastro do zip tem no máximo 100 reservas iniciais e 1.000 chamadas, porque o tempo do replay cresce
+  com uma vezes a outra. Nesses limites, o pior caso medido levou cerca de 6 s por rastro. Os gravados têm
+  até 4 reservas e 5 chamadas. O `package` usa os mesmos limites, para não criar um zip que o `replay` recusa.
+- Alternativa descartada para os limites: interromper o replay por tempo. O mesmo zip passaria numa máquina e
+  falharia em outra.
+- Id repetido ou fora de 64 bits é recusado em `Scenario`, e não só no zip: o SQLite não consegue gravar
+  esse calendário, venha ele de onde vier.
 - Alternativa descartada: um comando novo só para reproduzir. O `replay` já faz a comparação.
 - Limite: prova que aquelas chamadas levam àquele veredito, não que um agente as fez. Quem julga é a
   versão instalada do verificador, por isso a versão vai no relatório.
@@ -445,3 +500,35 @@
 - O que: o `mcp` sai numa versão própria, depois da v1.0.0.
 - Por quê: é um comando novo que não quebra os anteriores, então sobe o número do meio.
 - Alternativa descartada: mover a v1.0.0 para incluir o adaptador, o que misturaria as duas entregas.
+
+## Arquivo ou configuração inválida sai com código 2
+- O que: cenário, rastro ou par de benchmark inválido vira `InvalidFile`, com o nome do arquivo, e a `main`
+  sai com código 2. URL malformada do modelo conta como erro de infraestrutura, e a do banco sai com código 2.
+- Por quê: no `replay`, o código 1 quer dizer que o resultado divergiu da gravação. Um traceback também sai
+  com 1, então um script confundia arquivo quebrado com divergência.
+- A mensagem sobre a URL do banco não repete a original do psycopg, que pode trazer um pedaço da senha.
+- Todo erro da CLI passa por `printable`, porque pode citar um arquivo de outra pessoa.
+- Alternativa descartada: tratar qualquer `ValidationError` na `main`. Esconderia um defeito do próprio código.
+
+## Uma trava só para preparar a tabela e planejar o lote
+- O que: criar a tabela, migrar e planejar começam com `pg_advisory_xact_lock`. Um processo por vez.
+- Por quê: `CREATE TABLE IF NOT EXISTS` não protege contra dois processos no mesmo instante, e dois planos
+  do mesmo lote em ordem oposta esperavam um pelo outro até o PostgreSQL cancelar um deles.
+- A trava some com a transação, mesmo se o processo morrer. As execuções não passam por ela: continuam com
+  a trava por linha, então os workers seguem em paralelo.
+- Alternativa descartada: tentar de novo depois do erro. São três erros diferentes para reconhecer.
+
+## v1.1.1 publica as correções da auditoria
+- O que: a versão sobe só o último número e traz as correções dos itens de `docs/audit.md` e de
+  `docs/audit-v1.1.1.md`. A segunda auditoria terminou antes da tag, então não precisou de outra versão.
+- Por quê: nenhum comando novo. O que mudou foi recusar entradas que antes davam resultado errado ou traceback.
+- Limite: quem dependia de uma dessas entradas passa a receber erro, como um campo desconhecido em `POST /runs`.
+- Alternativa descartada: v1.2.0, que sugeriria uma função nova.
+
+## Lote com um cenário que a versão atual recusa para com código 2
+- O que: ao ler do PostgreSQL um cenário ou rastro que não passa mais na validação, o `batch` diz qual é e pede
+  um nome de lote novo.
+- Por quê: a 1.1.1 recusa cenários contraditórios que a 1.1.0 aceitava e gravava.
+- Alternativa descartada: marcar só essa execução como erro e seguir. Erro no lote quer dizer falha de
+  infraestrutura, que é tentada de novo, e esta nunca passaria.
+- Limite: um lote assim não termina. Os cenários bons precisam rodar de novo no lote novo.

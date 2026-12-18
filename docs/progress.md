@@ -93,6 +93,78 @@
 
 - Etapa 4I: versão 1.1.0 com o adaptador MCP. Commit local na branch `chore/release-1.1.0`.
 
+- Auditoria, item A2: dois testes novos em `tests/test_contract.py` protegem `others_unchanged` (evento a mais
+  e evento de Beto com outro horário). O código não mudou. 502 testes no total. Commit local na branch
+  `test/others-unchanged`.
+
+- Auditoria, item A1: `compare --batch` recusa lote com execuções pendentes (código 2) e conta as tentativas
+  sem veredito. Três testes novos em `tests/test_manifest.py`. 505 testes no total. Commit local na branch
+  `fix/compare-incomplete-batch`, criada a partir de `test/others-unchanged`.
+
+- Auditoria, item M1: resposta do modelo sem uma das contagens de tokens vira erro de infraestrutura, e não
+  custo zero. Um teste novo com quatro casos em `tests/test_model_agent.py`. 509 testes no total. Commit local
+  na branch `fix/missing-token-count`, criada a partir de `fix/compare-incomplete-batch`.
+
+- Auditoria, item M2: `batch` recusa acrescentar execuções de um cenário editado depois que o lote começou
+  (código 2, nada é gravado). Retomar continua usando a cópia guardada. Um teste novo com dois casos em
+  `tests/test_manifest.py`. 511 testes no total. Commit local na branch `fix/edited-scenario-in-batch`,
+  criada a partir de `fix/missing-token-count`.
+
+- Auditoria, item M3: `batch` e `live` param com código 2 se a versão já é de outro modelo, como `org/qwen` e
+  `org:qwen`. Três testes novos, com cinco casos, em `tests/test_manifest.py` e `tests/test_live.py`. 516
+  testes no total. Commit local na branch `fix/version-name-collision`, criada a partir de
+  `fix/edited-scenario-in-batch`.
+
+- Auditoria, item M4: `reduce` só aceita um rastro menor se a reunião continuar presente no horário novo, ou
+  continuar ausente dele, além das mesmas invariantes. Sem chamadas, o texto é "same result as doing
+  nothing". Três casos novos em `tests/test_reduce.py`. 519 testes no total. Commit local na branch
+  `fix/reduce-keeps-reason`, criada a partir de `fix/version-name-collision`.
+
+- Auditoria, item M5: oito testes novos, com nove casos, em `tests/test_manifest.py`, `tests/test_compare.py`,
+  `tests/test_benchmark.py` e `tests/test_agents.py`. Pegam 13 alterações propositais que antes passavam
+  em todos os testes. O código não mudou. 528 testes no total. Commit local na branch `test/central-rules`,
+  criada a partir de `fix/reduce-keeps-reason`.
+  - Ficaram sem teste as "outras 10" da auditoria, de efeito menor, menos o nome do modelo enviado.
+
+- Auditoria, item M6: um `.zip` pequeno não trava nem derruba mais o `replay`. Cada rastro do pacote tem no
+  máximo 100 reservas iniciais, 1.000 chamadas e 1 MB, e o `package` respeita as mesmas quantidades. `Scenario`
+  recusa ids repetidos ou fora de 64 bits. Nove casos novos em `tests/test_scenarios.py` e
+  `tests/test_reproduction.py`. 537 testes no total. Commit local na branch `fix/package-limits`, criada a
+  partir de `test/central-rules`.
+
+- Auditoria, item B7: textos do rastro não controlam mais o terminal no `reduce` nem no erro de leitura de um
+  `.zip` (achado do M6). A limpeza fica em `printable` (`src/traceverdict/report.py`), que o `replay` também usa.
+  Três casos novos em `tests/test_reduce.py` e `tests/test_reproduction.py`. 540 testes no total. Commit local
+  na branch `fix/printable-text`, criada a partir de `fix/package-limits`.
+
+- Auditoria, os outros itens baixos, um commit local por branch, cada uma criada a partir da anterior. 562
+  testes no total, com PostgreSQL. Os testes novos falham no código antigo.
+  - `fix/invalid-input` (B6 e B4): arquivo inválido sai com código 2 e o nome do arquivo, sem traceback. URL
+    malformada do modelo é erro de infraestrutura, e a do banco não aparece na mensagem.
+  - `fix/contradictory-scenario` (B5): cenário com horário novo igual ao antigo é recusado.
+  - `fix/reused-key` (B2): chave repetida com outros dados dá `KeyReused`. Gravar, repetir e anonimizar a
+    chave agora têm teste.
+  - `fix/unknown-api-field` (B3): `POST /runs` recusa campo desconhecido com 422.
+  - `fix/benchmark-roles` (B8): regressão sem `expected`, ou controle com ele, sai com código 2.
+  - `fix/concurrent-setup` (B1): uma trava do PostgreSQL protege criar a tabela, migrar e planejar.
+  - `docs/readme-facts` (B9): três frases do README corrigidas.
+
+- Versão 1.1.1 com as correções da auditoria, e o relatório dela em `docs/audit.md`. Commit local na branch
+  `chore/release-1.1.1`, criada a partir de `docs/readme-facts`.
+
+- Segunda auditoria, sobre a 1.1.1: nada crítico, alto ou médio, e 8 itens baixos. Relatório em
+  `docs/audit-v1.1.1.md`. Um commit local por branch, cada uma criada a partir da anterior, começando em
+  `chore/release-1.1.1`. 578 testes no total, com PostgreSQL.
+  - `fix/null-byte-in-error` (N1): um byte nulo na resposta do servidor do modelo não para mais o lote.
+  - `fix/printable-server-error` (N3): a mensagem do servidor não controla mais o terminal no `live`.
+  - `fix/refused-scenario-in-batch` (N2): lote antigo com cenário hoje recusado sai com código 2 e explica.
+  - `fix/benchmark-empty-or-unknown` (N4): arquivo sem pares ou cliente desconhecido sai com código 2.
+  - `fix/uneven-attempts` (N5): `compare --batch` lista os cenários com números diferentes de tentativas.
+  - `fix/database-permission` (N6): usuário do banco sem permissão recebe a mensagem, com código 2.
+  - `docs/reduce-time-limit` (N7): o tempo do `reduce` em execuções longas virou limite documentado.
+  - `test/minor-rules` (N8): testes para 8 das 9 regras, e limite de 15 minutos no CI.
+  - `docs/second-audit-done`: fecha a segunda auditoria. Contém todas as anteriores.
+
 ## Em andamento
 - Fases 1 a 4 e o adaptador MCP na `main`, com as tags `v0.1.0`, `v0.2.0`, `v0.3.0`, `v1.0.0` e
   `v1.1.0` publicadas.
@@ -100,6 +172,8 @@
   `qwen-5x` contra o resto). A causa não foi encontrada. Detalhes em `docs/decisions.md`.
 
 ## Próximo passo
-- Nenhuma etapa planejada. O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
+- O Lucas revisa, faz o push de `docs/second-audit-done`, junta na `main` e publica a tag `v1.1.1`. A branch
+  contém a versão 1.1.1 e todos os commits das duas auditorias, desde o item A2.
+- O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.

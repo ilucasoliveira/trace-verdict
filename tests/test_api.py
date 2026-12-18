@@ -54,6 +54,14 @@ def test_invalid_input_is_rejected(api):
     assert api.get("/runs/not-a-uuid").status_code == 422
 
 
+def test_unknown_field_is_rejected(api, tmp_path):
+    body = {"scenario_id": "lost_ack_once", "client": "naive", "prompt": "v2"}
+    response = api.post("/runs", json=body)
+    assert response.status_code == 422
+    assert response.json()["detail"][0]["loc"] == ["body", "prompt"]
+    assert not (tmp_path / "runs").exists()
+
+
 def test_model_run_is_judged(api, model_server):
     model_server.replies = [*RETRIES]
     body = {"scenario_id": "lost_ack_once", "client": "model"}

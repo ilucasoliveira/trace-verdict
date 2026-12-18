@@ -1,3 +1,4 @@
+from datetime import datetime
 from pathlib import Path
 
 import pytest
@@ -5,7 +6,8 @@ import pytest
 from traceverdict.cli import main
 from traceverdict.contract import Invariant
 from traceverdict.reduce import reduce
-from traceverdict.replay import CancelCall, load_trace, replay
+from traceverdict.replay import CancelCall, CreateCall, load_trace, replay
+from traceverdict.report import describe_calls
 
 ROOT = Path(__file__).parent.parent
 NAIVE = ROOT / "traces" / "lost_ack_twice.naive.json"
@@ -49,6 +51,65 @@ def test_call_that_becomes_useless_after_another_removal_is_dropped():
     # until this cancel is removed.
     trace.calls.insert(4, CancelCall(id=3))
     assert tools(reduce(trace)) == ["create", "create", "cancel"]
+
+
+def run(hours, cancelled, path):
+    """Create one booking per hour, from id 3 on, then cancel some of them."""
+    trace = load_trace(NAIVE)
+    creates = [
+        CreateCall(
+            owner="Ana",
+            title="Planning",
+            start=datetime(2026, 1, 5, hour),
+            key=None,
+            acknowledged=True,
+        )
+        for hour in hours
+    ]
+    calls = [*creates, *(CancelCall(id=id) for id in cancelled)]
+    return replay(trace.model_copy(update={"calls": calls}), path)
+
+
+def at_new_time(trace):
+    return sum(b.status == "active" and b.start.hour == 11 for b in trace.final)
+
+
+@pytest.mark.parametrize(
+    ("hours", "cancelled", "copies"),
+    [([11, 9, 11], [4], 2), ([10, 11, 10, 11], [1, 4, 6], 0)],
+    ids=["too many", "none"],
+)
+def test_failure_is_not_swapped_for_the_opposite_one(
+    hours, cancelled, copies, tmp_path
+):
+    # Dropping a create shifts the later ids, so the cancels hit other bookings
+    # and the same invariants break for the opposite reason.
+    trace = run(hours, cancelled, tmp_path / "run.db")
+    reduced = reduce(trace)
+    assert at_new_time(trace) == at_new_time(reduced) == copies
+    assert reduced.violations == trace.violations
+
+
+def test_undone_work_is_not_described_as_never_done(tmp_path):
+    trace = run([11], [3], tmp_path / "run.db")
+    reduced = reduce(trace)
+    assert reduced.calls == []
+    assert describe_calls(reduced) == "  (no calls: same result as doing nothing)"
+
+
+@pytest.mark.parametrize(
+    ("title", "shown"),
+    [
+        ("x\x1b[2J\nrun 1 of 1: PASS", "x [2J run 1 of 1: PASS"),
+        ("Reunião às 11h", "Reunião às 11h"),
+    ],
+    ids=["hostile", "accented"],
+)
+def test_title_cannot_forge_a_line_of_the_report(title, shown):
+    trace = load_trace(NAIVE)
+    trace.calls = [trace.calls[1].model_copy(update={"title": title})]
+    expected = f"  create owner=Ana title={shown} start=2026-01-05T11:00:00"
+    assert describe_calls(trace) == expected
 
 
 def test_trace_that_is_not_reproduced_is_rejected():

@@ -76,16 +76,20 @@ def describe_usage(traces: list[Trace]) -> str:
     )
 
 
+def printable(text: str) -> str:
+    """Blank out line breaks and escape codes, so a trace cannot forge output."""
+    return "".join(c if c.isprintable() else " " for c in text)
+
+
 def describe_calls(trace: Trace) -> str:
     """One line per call, as left by reduce."""
     if not trace.calls:
-        return "  (no calls: the agent never did the task)"
+        return "  (no calls: same result as doing nothing)"
     lines = []
     for call in trace.calls:
         fields = call.model_dump(
             mode="json", exclude={"tool", "acknowledged"}, exclude_none=True
         )
-        lines.append(
-            " ".join([f"  {call.tool}", *(f"{k}={v}" for k, v in fields.items())])
-        )
+        line = " ".join([f"  {call.tool}", *(f"{k}={v}" for k, v in fields.items())])
+        lines.append(printable(line))
     return "\n".join(lines)
