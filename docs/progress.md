@@ -25,10 +25,25 @@
 - `.gitattributes` fixa fim de linha LF, para o `record` não marcar os rastros como modificados no
   Windows. Commit local na branch `chore/line-endings`, ainda sem push.
 
+- Fase 2, etapa 2A: API com `POST /runs` e `GET /runs/{id}` (`src/traceverdict/api.py`) e
+  `tests/test_api.py`. 122 testes no total. Commit local na branch `feat/api`.
+- Fase 2, etapa 2B: agente com modelo (`src/traceverdict/agents/model.py`) e
+  `tests/test_model_agent.py`, com respostas simuladas e sem rede. 138 testes no total. Commit local
+  na branch `feat/model-agent`.
+- Fase 2, etapa 2C: classificação das execuções (`src/traceverdict/report.py`), comando
+  `traceverdict live` e `tests/test_live.py`. 145 testes no total. Commit local na branch
+  `feat/live-report`.
+- Fase 2, etapa 2D: `Dockerfile` e `docker-compose.yml`, com o Ollama no perfil opcional `live`.
+  Conferido na máquina: a execução sobrevive à recriação do container. Commit local na branch
+  `feat/docker`.
+- Fase 2, etapa 2E: Qwen3-1.7B rodado nos 20 cenários (1 aprovado, 5 falhas do modelo, 14 falhas
+  após erro da ferramenta, 0 erros de infraestrutura), 20 rastros em `traces/live/`, README e versão
+  0.2.0. 166 testes no total. Commit local na branch `feat/live-run`.
+
 ## Em andamento
-- Etapas 1D, 1E, 1F, 1G e 1H: aguardando o Lucas testar.
-- Sem PR por enquanto: os commits se acumulam nas branches e o push só acontece quando o Lucas pede. Como a `main`
-  ainda não tem o contrato, cada branch nova sai da branch da etapa anterior.
+- Fase 2 pronta em commits locais, empilhados na branch `feat/live-run`. Falta o Lucas revisar, fazer
+  push, mergear na `main` e publicar a tag `v0.2.0`.
 
 ## Próximo passo
-- Merge na `main` e tag v0.1.0, quando o Lucas pedir. Licença MIT já incluída.
+- Fase 3 (v0.3.0): comparação pareada entre duas versões do agente. Mostrar o plano e esperar o ok
+  antes de codar.

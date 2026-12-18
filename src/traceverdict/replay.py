@@ -9,6 +9,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from traceverdict.agents.model import model_name
 from traceverdict.contract import Booking, Invariant
 from traceverdict.scenario import CLIENTS, Client, Scenario
 from traceverdict.simulator import AcknowledgementLost, Calendar
@@ -39,6 +40,7 @@ Call = Annotated[ListCall | CreateCall | CancelCall, Field(discriminator="tool")
 class Trace(BaseModel):
     scenario: Scenario
     client: Client
+    model: str | None = None  # Only set when the client is a language model.
     calls: list[Call]
     answer: str | None  # Shown to people; never used to reach the verdict.
     final: list[Booking]
@@ -79,7 +81,8 @@ def load_trace(path: Path) -> Trace:
 def record(scenario: Scenario, client: Client, path: Path) -> Trace:
     """Run one client on a new calendar at path and judge the saved state."""
     act = partial(CLIENTS[client], **dict(scenario.request))
-    return _run(scenario, client, act, path)
+    model = model_name() if client == "model" else None
+    return _run(scenario, client, model, act, path)
 
 
 def replay(trace: Trace, path: Path) -> Trace:
@@ -95,16 +98,17 @@ def replay(trace: Trace, path: Path) -> Trace:
                         calendar.create(call.owner, call.title, call.start, call.key)
                     case CancelCall():
                         calendar.cancel(call.id)
-            except AcknowledgementLost:
+            except (AcknowledgementLost, LookupError, OverflowError):
                 pass  # The recorded calls already show how the client reacted.
         return trace.answer
 
-    return _run(trace.scenario, trace.client, repeat_calls, path)
+    return _run(trace.scenario, trace.client, trace.model, repeat_calls, path)
 
 
 def _run(
     scenario: Scenario,
     client: Client,
+    model: str | None,
     act: Callable[[Calendar], str | None],
     path: Path,
 ) -> Trace:
@@ -117,6 +121,7 @@ def _run(
     return Trace(
         scenario=scenario,
         client=client,
+        model=model,
         calls=calendar.calls,
         answer=answer,
         final=read_state(path),

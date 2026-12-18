@@ -5,13 +5,13 @@ import pytest
 from pydantic import ValidationError
 
 from traceverdict.replay import record
-from traceverdict.scenario import CLIENTS, load
+from traceverdict.scenario import CONTROLS, load
 
 CASES = sorted((Path(__file__).parent.parent / "cases").glob("*.json"))
 assert CASES, "no scenarios found in cases/"
 
 
-@pytest.mark.parametrize("client", CLIENTS)
+@pytest.mark.parametrize("client", CONTROLS)
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case.stem)
 def test_scenario_breaks_only_what_it_declares(case, client, tmp_path):
     scenario = load(case)

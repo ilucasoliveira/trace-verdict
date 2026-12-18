@@ -129,3 +129,96 @@
 - Por quê: com `core.autocrlf=true`, o `record` fazia o git mostrar 40 rastros modificados sem
   mudança de conteúdo.
 - Alternativa descartada: pedir para cada pessoa mudar a configuração do próprio git.
+
+## `POST /runs` responde só quando a execução termina
+- O que: a chamada roda o cenário, grava o resultado e devolve o id com o rastro completo.
+- Por quê: não existe estado "em andamento" para explicar, gravar ou recuperar.
+- Alternativa descartada: responder na hora e rodar em segundo plano. Fila e retomada são da Fase 3.
+- Limite: com um modelo lento, quem chama espera a execução inteira.
+
+## Execução da API vira um arquivo JSON em `runs/`
+- O que: o arquivo tem o mesmo formato dos rastros. O nome é um UUID gerado pelo servidor.
+- Por quê: sobrevive a reinício e o replay lê o mesmo arquivo, sem um segundo formato.
+- Alternativa descartada: guardar em memória (perde no reinício) ou criar outro banco.
+
+## Cenário pedido pela API é escolhido entre os arquivos existentes
+- O que: a API lista `cases/` e procura o nome pedido nessa lista.
+- Por quê: o texto recebido nunca vira caminho, então `../` não alcança outros arquivos.
+- Alternativa descartada: montar o caminho com o texto recebido e tentar limpar.
+
+## Modelo acessado pela API compatível com OpenAI, sem biblioteca nova
+- O que: `agents/model.py` chama `/v1/chat/completions` com `urllib`. Endereço e nome do modelo vêm
+  de `TRACEVERDICT_MODEL_URL` e `TRACEVERDICT_MODEL`.
+- Por quê: Ollama e llama.cpp oferecem o mesmo endereço, e é uma única chamada HTTP.
+- Alternativa descartada: biblioteca do Ollama ou da OpenAI, uma dependência a mais para um POST.
+
+## Erro de ferramenta volta para o modelo, erro do servidor interrompe a execução
+- O que: confirmação perdida, id inexistente ou argumento inválido viram texto para o modelo decidir.
+  Servidor fora do ar ou resposta fora do formato vira `ModelUnavailable`, sem rastro nem veredito.
+- Por quê: o primeiro grupo mede o modelo. O segundo não diz nada sobre ele.
+- Alternativa descartada: tratar tudo como falha da execução, o que culparia o modelo por um timeout.
+- Limite: chamada recusada antes de chegar à agenda não aparece no rastro, porque não muda o estado.
+
+## Cenário só declara o esperado dos clientes de regras
+- O que: `CONTROLS` são os dois clientes de regras. `CLIENTS` acrescenta o modelo.
+- Por quê: o resultado do modelo é o que se quer medir, não algo que se declara antes.
+- Alternativa descartada: uma expectativa por modelo, que mudaria a cada versão dele.
+
+## Pedido ao modelo não menciona que a confirmação pode se perder
+- Por quê: avisar ensinaria a resposta certa e esconderia o defeito que o projeto procura.
+- Alternativa descartada: orientar o modelo a consultar a agenda antes de repetir.
+
+## Modelo tem limite de passos
+- O que: depois de 10 respostas com chamadas de ferramenta, a execução para e o estado é julgado.
+- Por quê: um modelo em laço não pode travar o relatório, e o que ele deixou gravado ainda importa.
+- Alternativa descartada: descartar a execução, o que esconderia uma falha do modelo.
+
+## Relatório classifica pelo que aconteceu no rastro
+- O que: `report.py` separa `passed`, `model failure`, `failed after tool fault` e
+  `infrastructure error`. A falha da ferramenta conta se uma confirmação se perdeu de fato.
+- Por quê: um modelo que para antes de criar a reserva erra sozinho, mesmo que o cenário previsse
+  uma falha.
+- Alternativa descartada: olhar o `lost_create_acks` do cenário, que diz só o que estava planejado.
+- Limite: "failed after tool fault" diz que a falha ocorreu naquela execução, não que foi a causa.
+
+## Erro de infraestrutura fica fora da taxa de acerto
+- O que: a taxa é aprovados sobre execuções julgadas. Com algum erro desses, `live` sai com código 1.
+  Falha do modelo sai com 0, porque é uma medição concluída.
+- Por quê: um servidor fora do ar não torna o modelo pior nem melhor.
+- Alternativa descartada: contar como reprovação.
+
+## Rastros do modelo ficam em `traces/live/`
+- O que: `live` grava um rastro por cenário, e `replay` inclui esse rastro quando ele existe.
+- Por quê: `record` regrava os rastros de controle e o teste exige igualdade com o código. O modelo
+  precisa de rede e pode mudar de resposta, então não entra nessa conferência.
+- Alternativa descartada: misturar tudo em `traces/`.
+- Limite: rodar outro modelo sobrescreve o rastro do anterior. Comparar versões é da Fase 3.
+
+## Ollama é um serviço opcional do Compose
+- O que: `docker compose up` sobe só a API. `--profile live` acrescenta o servidor do modelo.
+- Por quê: os clientes de regras funcionam sem baixar gigabytes, e nada é instalado no Windows.
+- Alternativa descartada: subir os dois sempre, ou colocar o modelo dentro da imagem da API.
+
+## Portas abertas só em `127.0.0.1`
+- Por quê: a API e o Ollama não têm autenticação, então não podem ficar visíveis na rede.
+- Alternativa descartada: `8000:8000`, que o Docker publica em todas as interfaces.
+
+## Imagem roda com usuário comum e grava em volume
+- O que: a API usa o usuário `app`, e `runs/` é um volume.
+- Por quê: um defeito na API não ganha permissão de root, e recriar o container não apaga execuções.
+- Alternativa descartada: rodar como root e gravar dentro do container.
+
+## Pedido explica o que é "mover", depois de um teste inicial
+- O que: no primeiro teste, o modelo travou por não existir uma ferramenta "mover". O pedido passou a
+  dizer que mover é criar no horário novo e cancelar a reserva antiga.
+- Por quê: é uma regra do domínio, não uma dica sobre a falha. Sem ela, quase nada chegaria à
+  confirmação perdida.
+- Alternativa descartada: continuar ajustando o texto até o modelo acertar, o que mediria o texto. O
+  ajuste foi feito uma vez, antes da medição, e está declarado no README.
+
+## Resultado do modelo é exemplo, não benchmark
+- O que: uma execução por cenário, com a ressalva no README.
+- Por quê: o único cenário aprovado (`no_failure`) falhou quando foi repetido, mesmo com temperatura
+  0 e semente fixa. Os rastros gravados são o que torna cada caso reproduzível.
+- Alternativa descartada: publicar uma taxa de acerto como medida do modelo. Cinco execuções por
+  cenário são da Fase 4.

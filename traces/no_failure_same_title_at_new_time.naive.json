@@ -37,6 +37,7 @@
     }
   },
   "client": "naive",
+  "model": null,
   "calls": [
     {
       "tool": "list"

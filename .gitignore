@@ -8,3 +8,6 @@ __pycache__/
 .ruff_cache/
 .hypothesis/
 dist/
+
+# Runs saved by the API
+/runs/

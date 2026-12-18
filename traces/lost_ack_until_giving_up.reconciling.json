@@ -34,6 +34,7 @@
     }
   },
   "client": "reconciling",
+  "model": null,
   "calls": [
     {
       "tool": "list"

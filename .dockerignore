@@ -1,0 +1,7 @@
+# Send only what the image needs.
+*
+!pyproject.toml
+!uv.lock
+!src
+!cases
+**/__pycache__
