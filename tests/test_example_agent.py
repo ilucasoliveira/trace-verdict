@@ -47,3 +47,7 @@ def test_example_agent_prints_the_verdict_of_its_own_run(tmp_path, capsys):
 
     assert main("lost_ack_once", offline) == 2
     assert "model server failed" in capsys.readouterr().out
+
+    # Exit code 1 would read as FAIL.
+    assert main("missing", careful) == 2
+    assert "verdict: none, no scenario missing" in capsys.readouterr().out

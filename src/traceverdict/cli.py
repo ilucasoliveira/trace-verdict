@@ -244,7 +244,10 @@ def _run(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     paths = [_trace_path(args.scenario_id, client) for client in CONTROLS]
     for path in paths:
         if not path.is_file():
-            parser.error(f"no trace at {path}")
+            parser.error(
+                f"no trace at {path}: run this from the project folder "
+                "and check the scenario name"
+            )
     live_paths = [
         folder / f"{args.scenario_id}.json" for folder in sorted(LIVE_TRACES.glob("*"))
     ]
