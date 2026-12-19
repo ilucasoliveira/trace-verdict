@@ -126,6 +126,16 @@ def test_cli_rejects_an_unknown_scenario(monkeypatch, capsys):
     assert "no trace at" in capsys.readouterr().err
 
 
+def test_cli_outside_the_project_folder_says_where_to_run(
+    tmp_path, monkeypatch, capsys
+):
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(SystemExit) as error:
+        main(["replay", "lost_ack_once"])
+    assert error.value.code == 2
+    assert "run this from the project folder" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize(
     ("command", "broken"),
     [

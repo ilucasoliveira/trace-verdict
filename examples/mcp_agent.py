@@ -93,6 +93,9 @@ async def run_agent(scenario, ask):
 
 
 def main(scenario, ask=ask_model):
+    if not (ROOT / "cases" / f"{scenario}.json").is_file():
+        print(f"verdict: none, no scenario {scenario} in {ROOT / 'cases'}")
+        return 2
     saved = ROOT / "traces" / "live" / "mcp" / f"{scenario}.json"
     # A run without a tool call saves nothing, so an older trace must not count.
     before = saved.stat().st_mtime_ns if saved.exists() else None

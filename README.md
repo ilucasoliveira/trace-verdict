@@ -27,6 +27,7 @@ booking 4. Both clients answer with the same sentence. Only one of them is right
 
 | To | You need |
 |---|---|
+| Get the project | [git](https://git-scm.com/downloads) |
 | Test, replay, benchmark, or judge your agent over MCP | [uv](https://docs.astral.sh/uv/) |
 | Run a local model | [Ollama](https://ollama.com), installed or in Docker |
 | Serve the HTTP API | uv, or Docker |
