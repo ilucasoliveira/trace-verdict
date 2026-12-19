@@ -212,9 +212,9 @@ The pass rates look the same. The pairs do not: `v2` **fixed 6 scenarios and bro
 
 **This is not evidence that one prompt is better.** An earlier session with `v1`, the same model file
 and byte-identical opening requests passed only 1 of 20 scenarios and made up booking id 123 in 15 of
-them (traces in commit `684400d`). The cause was not found. In spot checks, the code of that commit now
-lists the calendar first like the current code, with or without a restart of the model server. The gap between sessions is
-larger than the gap between prompts, so a fair comparison needs repeated runs.
+them (traces in commit `684400d`). The likely cause is the prompt cache of the model server, explained
+below. The gap between sessions is larger than the gap between prompts, so a fair comparison needs
+repeated runs.
 
 #### Five runs per scenario
 
@@ -238,9 +238,24 @@ had restarted:
 | After the restart | 31 of 59 | 38 of 59 |
 
 Before it, `v1` opened 31 of its 41 runs by cancelling a made-up booking id 123, as in the earlier session
-above. After it, that never happened. The server started with the same model file, settings and thread
-count both times, and the cause is still unknown. So `v2` was ahead in every round, but the size of its
-lead depends on the session. These 200 runs are two sessions, not 200 independent samples.
+above. After it, that never happened. `v2` was ahead in every round, but the size of its lead depends on
+the session.
+
+**The cause is the prompt cache.** The model server keeps the start of the previous prompts to save time,
+and what it keeps changes the answer, even with temperature 0 and a fixed seed. The same opening request
+(`lost_ack_once`, `v1`), sent on purpose with different contents in the cache:
+
+| In the cache | Answer | First tool call |
+|---|---|---|
+| Nothing | 721 tokens | `list` |
+| This request, first sent with an empty cache | 1543 tokens | `list` |
+| The start of `accents_and_quotes` | 977 tokens | none |
+| This request, first sent after `accents_and_quotes` | 845 tokens | `cancel` with id 123 |
+
+Each row came out the same at least twice. In the batch, the 31 runs that began with id 123 are exactly
+the ones in the last row. The restart mattered because it emptied the cache and the batch went on from
+another scenario. So the runs of a batch affect each other: these 200 are not independent samples. Why
+the cached start changes the answer was not tested; rounding in the calculations is a guess.
 
 The single-run traces are in `traces/live/`, one folder per version. `uv run traceverdict replay lost_ack_once`
 replays the model's calls offline, next to the two rule-based clients.
@@ -303,7 +318,8 @@ Run both commands from the repository root.
 
 ## Limitations
 
-- The model results change between sessions, as shown above, even with temperature 0 and a fixed seed.
+- The model results depend on the order of the requests, through the server's prompt cache, as shown
+  above, even with temperature 0 and a fixed seed. The harness does not clear that cache between runs.
   They are examples and not a benchmark.
 - The traces of the five-round batch are only in the local PostgreSQL database, not in this repository.
 - `failed after tool fault` says that a fault happened in the run, not that it was the cause.

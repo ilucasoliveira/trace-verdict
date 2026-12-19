@@ -77,3 +77,16 @@ def test_missing_database_is_an_error(path):
     with pytest.raises(sqlite3.OperationalError):
         read_state(path)
     assert not path.exists()
+
+
+def test_cannot_write_to_the_calendar(db, path, monkeypatch):
+    connect = sqlite3.connect
+
+    def try_to_write(*args, **kwargs):
+        reader = connect(*args, **kwargs)
+        with pytest.raises(sqlite3.OperationalError, match="readonly"):
+            reader.execute(CANCEL_OLD)
+        return reader
+
+    monkeypatch.setattr(sqlite3, "connect", try_to_write)
+    assert [b.status for b in read_state(path)] == ["active", "active"]

@@ -3,8 +3,8 @@
 Data: 2026-12-18. Commit auditado: `95da865`. Nenhum código foi alterado durante a auditoria.
 
 **Situação:** N1 a N6 corrigidos, cada um com um teste que falhava antes. N7 registrado como limite conhecido no
-README e em `docs/decisions.md`. N8 com teste em 8 das 9 regras, e `timeout-minutes` no CI. A que sobrou é o
-verificador abrir o banco para escrita, que hoje não muda nada. O texto abaixo descreve o código antes disso.
+README e em `docs/decisions.md`. N8 com teste nas 9 regras, e `timeout-minutes` no CI. A última, o verificador
+abrir o banco só para leitura, ganhou teste depois da v1.1.1. O texto abaixo descreve o código antes disso.
 
 Segunda rodada, com os mesmos critérios da primeira (`docs/audit.md`), para conferir as correções e procurar
 problemas novos, inclusive os que as próprias correções pudessem ter criado.

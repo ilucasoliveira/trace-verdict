@@ -355,7 +355,8 @@
 - O que: 12 contra 13 aprovados em 20. Por par, o `v2` corrigiu 6 cenários e quebrou 5.
 - Por quê: a Fase 2 mediu 1 de 20 com o mesmo `v1`. Conferido: mesmo arquivo do modelo, pedidos iniciais
   idênticos byte a byte, e o código da Fase 2 rodado de novo se comporta como o atual. Reiniciar o
-  servidor do modelo também não trouxe o resultado antigo. A causa não foi encontrada.
+  servidor do modelo também não trouxe o resultado antigo. A causa não foi encontrada. Causa provável
+  achada depois: "Cache de pedidos do servidor muda a resposta do modelo".
 - Conclusão: a variação entre sessões é maior que a diferença entre os pedidos. Com uma execução por
   cenário não dá para dizer qual é melhor. As repetições são da Fase 4.
 - Alternativa descartada: publicar só a rodada nova, ou escolher a execução mais favorável.
@@ -407,6 +408,7 @@
 - Conferido: o log de inicialização das duas sessões é igual (arquivo do modelo, contexto, threads,
   biblioteca de CPU), e o cache de prompt começou vazio nas duas. A causa não foi encontrada. O reinício
   coincide com a mudança, mas isso não prova que ele a causou.
+  Causa achada depois: "Cache de pedidos do servidor muda a resposta do modelo".
 - Conclusão: o `v2` ficou à frente nas cinco rodadas. O tamanho da vantagem depende da sessão.
 - Como a divisão foi feita: a tabela não guarda horário. Pela ordem da fila, as 82 primeiras são as
   tentativas 1 e 2 e `accents_and_quotes` da tentativa 3, para as duas versões.
@@ -532,3 +534,17 @@
 - Alternativa descartada: marcar só essa execução como erro e seguir. Erro no lote quer dizer falha de
   infraestrutura, que é tentada de novo, e esta nunca passaria.
 - Limite: um lote assim não termina. Os cenários bons precisam rodar de novo no lote novo.
+
+## Cache de pedidos do servidor muda a resposta do modelo
+- O que: o `cancel 123` do `v1` vem do cache de pedidos do llama-server, que reaproveita o começo dos pedidos
+  anteriores. O mesmo pedido (`lost_ack_once`, `v1`) gera 721 tokens com o cache vazio e 1543 se repetido em
+  seguida. Depois de `accents_and_quotes`, gera 977 e, repetido, 845 com `cancel 123`.
+- Como foi conferido: cada sequência foi enviada pelo menos duas vezes, descarregando o modelo antes, com os
+  mesmos tokens. No lote `qwen-5x`, o log do servidor foi cruzado com os rastros: as 31 execuções que começam
+  com `cancel 123` são exatamente as que tinham 338 tokens em cache e geraram 845.
+- Por que o reinício coincidiu: ele esvaziou o cache, e o lote recomeçou por outro cenário.
+- O que não foi provado: por que o cache muda a resposta (arredondamento é só hipótese), e a Fase 2, que tem o
+  mesmo defeito mas não tem mais o log.
+- Conclusão: as execuções de um lote não são independentes. O resultado publicado fica, com o aviso no README.
+- Alternativa descartada por enquanto: descarregar o modelo antes de cada execução. Deixaria o começo de cada
+  execução igual, mas muda o método, depende de uma chamada própria do Ollama e exige refazer as 200 execuções.
