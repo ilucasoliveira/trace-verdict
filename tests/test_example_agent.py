@@ -41,3 +41,9 @@ def test_example_agent_prints_the_verdict_of_its_own_run(tmp_path, capsys):
     # The trace of the failed run is still there and must not be reported again.
     assert main("lost_ack_once", scripted()) == 2
     assert "verdict: none" in capsys.readouterr().out
+
+    def offline(messages, tools):
+        raise ConnectionRefusedError("refused")
+
+    assert main("lost_ack_once", offline) == 2
+    assert "model server failed" in capsys.readouterr().out

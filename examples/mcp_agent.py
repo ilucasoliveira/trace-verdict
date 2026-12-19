@@ -66,10 +66,15 @@ async def run_agent(scenario, ask):
         ]
         # The limit stops a model that never finishes.
         for _ in range(10):
-            message = ask(messages, tools)
+            try:
+                message = ask(messages, tools)
+            except OSError as error:
+                # Not the agent's fault, so this run gets no verdict.
+                print(f"model server failed at {MODEL_URL}: {error}")
+                return False
             if not message.get("tool_calls"):
                 print("agent said:", message.get("content"))
-                return
+                return True
             messages.append(message)
             for call in message["tool_calls"]:
                 name = call["function"]["name"]
@@ -84,13 +89,16 @@ async def run_agent(scenario, ask):
                     {"role": "tool", "tool_call_id": call["id"], "content": text}
                 )
         print("agent gave up: too many steps")
+        return True
 
 
 def main(scenario, ask=ask_model):
     saved = ROOT / "traces" / "live" / "mcp" / f"{scenario}.json"
     # A run without a tool call saves nothing, so an older trace must not count.
     before = saved.stat().st_mtime_ns if saved.exists() else None
-    anyio.run(run_agent, scenario, ask)
+    if not anyio.run(run_agent, scenario, ask):
+        print("verdict: none, check that the model is running and try again")
+        return 2
     if not saved.exists() or saved.stat().st_mtime_ns == before:
         print("verdict: none, no tool call reached the calendar")
         return 2
