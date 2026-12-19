@@ -23,12 +23,22 @@ State diff for the `lost_ack_once` scenario with the naive client:
 The reconciling client lists the calendar before retrying, finds booking 3 and never creates
 booking 4. Both clients answer with the same sentence. Only one of them is right.
 
+## Requirements
+
+| To | You need |
+|---|---|
+| Test, replay, benchmark, or judge your agent over MCP | [uv](https://docs.astral.sh/uv/) |
+| Run a local model | [Ollama](https://ollama.com), installed or in Docker |
+| Serve the HTTP API | uv, or Docker |
+| Run batches | PostgreSQL, such as the one in `docker-compose.yml` |
+
 ## Run it
 
-Requires [uv](https://docs.astral.sh/uv/). No network access or API key is needed after
-`uv sync`.
+No network access or API key is needed after `uv sync`.
 
 ```sh
+git clone https://github.com/ilucasoliveira/trace-verdict.git
+cd trace-verdict
 uv sync
 uv run pytest -q
 uv run traceverdict replay lost_ack_once
@@ -122,6 +132,9 @@ uv run traceverdict live lost_ack_once   # leave the id out to run all 40 scenar
 uv run traceverdict live --prompt v2     # the other version of the system prompt
 ```
 
+If `pull` cannot connect, the server is still starting: wait a few seconds and run it again. With
+Ollama installed on the machine, skip the two `docker` lines and run `ollama pull qwen3:1.7b`.
+
 Any server with an OpenAI-compatible `/chat/completions` endpoint works, llama.cpp included. Set
 `TRACEVERDICT_MODEL_URL` (default `http://127.0.0.1:11434/v1`) and `TRACEVERDICT_MODEL`. Symbols in the
 model name become `-` in the version name. If another model already has that version name, `live` and
@@ -145,6 +158,29 @@ The run ends when the agent disconnects. The verifier then reads the database an
 in `traces/live/mcp/`, so `replay`, `compare`, `reduce` and `package` accept the version `mcp`. Each
 connection starts from a fresh calendar and replaces the previous trace of that scenario. A connection
 that calls no tool saves nothing.
+
+### Test your own agent
+
+[`examples/mcp_agent.py`](examples/mcp_agent.py) is a complete agent in one file: a system prompt, a
+model call and a tool loop over MCP. With the model of the section above running:
+
+```sh
+uv run python examples/mcp_agent.py lost_ack_once
+```
+
+It prints the task, each tool call, the answer and the verdict, such as
+`verdict: FAIL (none_at_old_time, no_duplicates)`. The exit code is 0 on PASS, 1 on FAIL and 2 when
+no tool call reached the calendar. A model may give a different result on each run.
+
+To test your agent, change `PROMPT`, `ask_model` or the loop, or connect your own program as in the
+section above. Then:
+
+```sh
+uv run traceverdict replay lost_ack_once   # repeats the saved run, without the model
+```
+
+The verdict is about the calendar only. A run can pass while the answer of the agent is wrong, so read
+the answer too.
 
 ## Known regressions and controls
 

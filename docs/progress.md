@@ -177,3 +177,11 @@
 - O `mcp` foi testado pelo Lucas na tela do Inspector em 2026-12-18:
   repetir o `create` deu `FAIL (one_at_new_time, no_duplicates)` e criar uma vez e cancelar a antiga
   deu `PASS`.
+
+## Teste como usuário novo (2026-12-19)
+- Feito: clone limpo, `replay` e um agente próprio ligado por MCP (um `PASS` e um `FAIL`).
+- Achados: falta um agente de exemplo e o passo de clonar no README; falta dizer quando Docker ou
+  Ollama são necessários; a linha `verdict:` do `mcp` não apareceu no terminal (causa não apurada).
+- Feito depois: `examples/mcp_agent.py`, requisitos e seção no README e teste com modelo falso, na branch
+  `docs/agent-example`.
+- Próximo passo: o Lucas rodar o exemplo com o modelo real, fazer o push e abrir o PR.
