@@ -535,6 +535,12 @@
   infraestrutura, que é tentada de novo, e esta nunca passaria.
 - Limite: um lote assim não termina. Os cenários bons precisam rodar de novo no lote novo.
 
+## Agente de exemplo em `examples/`
+- O que: `examples/mcp_agent.py`, um agente completo em um arquivo, ligado por MCP, que mostra o veredito lendo o rastro.
+- Por quê: no teste como usuário novo, faltou um ponto de partida para quem quer testar o próprio agente.
+- Alternativa descartada: colocar o código dentro do README, onde nenhum teste o rodaria.
+- Limite: o prompt do exemplo é simples de propósito e o veredito não confere a resposta do agente.
+
 ## Cache de pedidos do servidor muda a resposta do modelo
 - O que: o `cancel 123` do `v1` vem do cache de pedidos do llama-server, que reaproveita o começo dos pedidos
   anteriores. O mesmo pedido (`lost_ack_once`, `v1`) gera 721 tokens com o cache vazio e 1543 se repetido em
