@@ -178,6 +178,10 @@
 - v1.1.2 na `main` (PRs #10, #11 e #12), com a versão 1.1.2 no `pyproject.toml`. Falta a tag e o release do GitHub.
 - `docs/prompt-cache-cause` está no GitHub desde 2026-12-18 e contém também `test/verifier-read-only`. Falta o
   Lucas abrir o PR e fazer o merge na `main`.
+- Vídeo de 12 min no YouTube (https://youtu.be/fjS0ZBY9MoI), com legenda em inglês, ainda como não listado. O
+  link e a miniatura estão no README, na branch `docs/video`. Falta o push e o PR. O vídeo mostra
+  `examples/mcp_agent.py` (8:33), então o PR de `docs/agent-example` deve entrar na `main` antes de o vídeo
+  ficar público.
 
 ## Próximo passo
 - Preparação para entrevista, uma parte por vez. O contrato já foi explicado; faltam as respostas do Lucas, uma
