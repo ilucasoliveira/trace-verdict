@@ -3,6 +3,10 @@
 A regression harness for agents that use tools. It judges a run by the **state left in the
 database**, not by what the agent says it did.
 
+[![Watch the video: Your AI Agent Says It Worked. Check the Database.](docs/video.png)](https://www.youtube.com/watch?v=fjS0ZBY9MoI)
+
+▶ [Watch the 12-minute video](https://www.youtube.com/watch?v=fjS0ZBY9MoI): the idea, the setup and your first verdict.
+
 ## The problem
 
 Ana asks to move a meeting from 9:00 to 11:00. The calendar saves the new booking, but the
