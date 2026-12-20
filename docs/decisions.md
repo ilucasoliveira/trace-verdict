@@ -554,3 +554,10 @@
 - Conclusão: as execuções de um lote não são independentes. O resultado publicado fica, com o aviso no README.
 - Alternativa descartada por enquanto: descarregar o modelo antes de cada execução. Deixaria o começo de cada
   execução igual, mas muda o método, depende de uma chamada própria do Ollama e exige refazer as 200 execuções.
+
+## v1.1.2 publica o agente de exemplo e as mensagens da primeira execução
+- O que: a versão sobe só o último número. Traz `examples/mcp_agent.py`, o teste do verificador somente leitura,
+  a explicação do cache de pedidos do modelo e as mensagens para nome ou pasta de cenário errados.
+- Por quê: nenhum comando novo e nenhuma regra do verificador mudou. São ajustes que saíram do teste como usuário novo.
+- Alternativa descartada: v1.2.0, que sugeriria uma função nova.
+
