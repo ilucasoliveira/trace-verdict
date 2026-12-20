@@ -175,6 +175,7 @@
 - Fases 1 a 4, o adaptador MCP e as correções das duas auditorias na `main`, com as tags `v0.1.0`,
   `v0.2.0`, `v0.3.0`, `v1.0.0`, `v1.1.0` e `v1.1.1` publicadas. O release v1.1.1 saiu em 2026-12-18, com o
   CI verde na `main`.
+- v1.1.2 na `main` (PRs #10, #11 e #12), com a versão 1.1.2 no `pyproject.toml`. Falta a tag e o release do GitHub.
 - `docs/prompt-cache-cause` está no GitHub desde 2026-12-18 e contém também `test/verifier-read-only`. Falta o
   Lucas abrir o PR e fazer o merge na `main`.
 
