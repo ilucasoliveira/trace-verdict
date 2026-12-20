@@ -176,12 +176,9 @@
   `v0.2.0`, `v0.3.0`, `v1.0.0`, `v1.1.0`, `v1.1.1` e `v1.1.2` publicadas. O release v1.1.1 saiu em 2026-12-18,
   com o CI verde na `main`.
 - v1.1.2 na `main` (PRs #10, #11 e #12), com a tag e o release do GitHub publicados (o release está como Latest).
-- `docs/prompt-cache-cause` está no GitHub desde 2026-12-18 e contém também `test/verifier-read-only`. Falta o
-  Lucas abrir o PR e fazer o merge na `main`.
-- Vídeo de 12 min no YouTube (https://youtu.be/fjS0ZBY9MoI), com legenda em inglês, ainda como não listado. O
-  link e a miniatura estão no README, na branch `docs/video`. Falta o push e o PR. O vídeo mostra
-  `examples/mcp_agent.py` (8:33), então o PR de `docs/agent-example` deve entrar na `main` antes de o vídeo
-  ficar público.
+- Vídeo de 12 min público no YouTube (https://youtu.be/fjS0ZBY9MoI), com legenda em inglês. O link e a miniatura
+  estão no README (PR #14). O exemplo `examples/mcp_agent.py`, mostrado aos 8:33, já está na `main`.
+- A `docs/prompt-cache-cause` (com `test/verifier-read-only`) já está toda na `main`; o branch remoto ainda existe.
 
 ## Próximo passo
 - Preparação para entrevista, uma parte por vez. O contrato já foi explicado; faltam as respostas do Lucas, uma
